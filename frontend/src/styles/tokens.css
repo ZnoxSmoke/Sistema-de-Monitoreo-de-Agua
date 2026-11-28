@@ -1,0 +1,37 @@
+/* Tokens de diseño (tema oscuro tipo Ayu). Único lugar donde se definen colores. */
+:root {
+  /* Base */
+  --bg: #1f2430;
+  --bg-panel: #232834;
+  --bg-raised: #2a3040;
+  --border: #3d424d;
+  --text: #cccac2;
+  --text-dim: #8a919e;
+
+  /* Acentos */
+  --blue: #73d0ff;
+  --purple: #dfbfff;
+  --blue-deep: #5ccfe6;
+
+  /* Estados del nivel */
+  --ok: #87d96c;
+  --warn: #ffcc66;
+  --danger: #f28779;
+
+  /* Agua en la ilustración del contenedor */
+  --water-top: var(--blue);
+  --water-bottom: var(--blue-deep);
+
+  /* Tipografía, espaciado y forma */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'JetBrains Mono', 'Fira Code', monospace;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}

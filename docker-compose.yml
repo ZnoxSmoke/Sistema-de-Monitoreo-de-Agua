@@ -1,0 +1,31 @@
+# Base de datos PostgreSQL para desarrollo y pruebas.
+# Crea tres bases separadas para no mezclar datos ficticios con los del hardware real:
+#   - POSTGRES_DB (agua_dev): desarrollo / ESP32 real.
+#   - POSTGRES_TEST_DB (agua_test): pruebas automáticas.
+#   - POSTGRES_SIM_DB (agua_sim): API usada con el simulador del ESP32.
+# (ver docker/postgres/init-fake-data-dbs.sh)
+# Se expone en el puerto 5433 del host para no chocar con un Postgres local en 5432.
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: agua-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agua}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agua_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-agua_dev}
+      POSTGRES_TEST_DB: ${POSTGRES_TEST_DB:-agua_test}
+      POSTGRES_SIM_DB: ${POSTGRES_SIM_DB:-agua_sim}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - agua-db-data:/var/lib/postgresql
+      - ./docker/postgres/init-fake-data-dbs.sh:/docker-entrypoint-initdb.d/10-init-fake-data-dbs.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  agua-db-data:
