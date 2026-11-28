@@ -1,0 +1,8 @@
+# Dependencias de producción del backend (FastAPI + SQLAlchemy + PostgreSQL).
+fastapi>=0.115
+uvicorn[standard]>=0.32
+sqlalchemy>=2.0.36
+alembic>=1.14
+psycopg[binary]>=3.2
+pydantic>=2.10
+pydantic-settings>=2.6
