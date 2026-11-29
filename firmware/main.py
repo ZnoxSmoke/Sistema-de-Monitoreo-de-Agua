@@ -22,7 +22,7 @@ from wifi import Wifi
 CYCLE_MS = 10000  # Intervalo de medición.
 SAMPLES_PER_CYCLE = 7  # Disparos del sensor por ciclo (se usa la mediana).
 SAMPLE_INTERVAL_MS = 60  # Separación mínima entre disparos según la hoja de datos.
-EMA_ALPHA = 0.3  # Suavizado de los litros.
+EMA_ALPHA = 1.0  # Suavizado de los litros.
 
 MIN_BACKOFF_MS = 2000
 MAX_BACKOFF_MS = 60000
@@ -33,14 +33,14 @@ WDT_TIMEOUT_MS = 60000  # Mayor que el peor caso de un ciclo (HTTP + NTP + medic
 DEFAULT_SETTINGS = {
     "WIFI_SSID": "INFINITUM5449",
     "WIFI_PASSWORD": "5mgjkj5Xku",
-    "API_URL": "192.168.1.80:8000",
-    "OFFSET_SENSOR_M": 0.05,
+    "API_URL": "192.168.1.80:8002",
+    "OFFSET_SENSOR_M": 0.03,
     "TRIG_PIN": 5,
     "ECHO_PIN": 18,
     "CHANGE_THRESHOLD_MM": 2.0,
     "NTP_HOST": "pool.ntp.org",
     "HTTP_TIMEOUT_S": 5,
-    "WATCHDOG": True,
+    "WATCHDOG": False,
     "DEBUG": True,
 }
 
