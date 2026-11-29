@@ -1,8 +1,15 @@
 // Validación del formulario de setup (la API valida lo mismo con Pydantic).
 
-export const CAPACITY_MIN_L = 450
-export const CAPACITY_MAX_L = 2500
+// Límites del perfil `real` (tinaco). Se usan mientras llega `GET /api/limits` o si falla;
+// la API siempre valida con el perfil activo (`real` o `banco`, recipientes de 0.5–6 L).
+export const REAL_LIMITS = { profile: 'real', capacity_min_l: 450, capacity_max_l: 2500 }
 export const VOLUME_WARNING_RATIO = 0.1
+
+const formatLimit = (value) => value.toLocaleString('es-MX')
+
+/** Texto del rango de capacidad, p. ej. "Entre 450 y 2,500 L". */
+export const capacityRangeText = (limits = REAL_LIMITS) =>
+  `Entre ${formatLimit(limits.capacity_min_l)} y ${formatLimit(limits.capacity_max_l)} L`
 
 export const RAW_RETENTION_OPTIONS = [
   { value: 3, label: '3 días' },
@@ -20,7 +27,7 @@ export const HISTORY_RETENTION_OPTIONS = [
 const toNumber = (value) => (value === '' || value === null ? NaN : Number(value))
 
 /** Devuelve un objeto `{ campo: mensaje }`; vacío si todo es válido. */
-export function validateConfig(values) {
+export function validateConfig(values, limits = REAL_LIMITS) {
   const errors = {}
   const capacity = toNumber(values.capacity_l)
   const diameter = toNumber(values.diameter_m)
@@ -30,8 +37,8 @@ export function validateConfig(values) {
 
   if (!Number.isFinite(capacity)) {
     errors.capacity_l = 'Ingresa la capacidad en litros'
-  } else if (capacity < CAPACITY_MIN_L || capacity > CAPACITY_MAX_L) {
-    errors.capacity_l = `La capacidad debe estar entre ${CAPACITY_MIN_L} y ${CAPACITY_MAX_L.toLocaleString('es-MX')} L`
+  } else if (capacity < limits.capacity_min_l || capacity > limits.capacity_max_l) {
+    errors.capacity_l = `La capacidad debe estar entre ${formatLimit(limits.capacity_min_l)} y ${formatLimit(limits.capacity_max_l)} L`
   }
   if (!Number.isFinite(diameter) || diameter <= 0) {
     errors.diameter_m = 'El diámetro debe ser mayor que 0'

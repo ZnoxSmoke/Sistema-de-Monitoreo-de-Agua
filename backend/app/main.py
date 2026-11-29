@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import config, history, readings, stats, status
+from app.api import config, history, limits, readings, stats, status
 from app.core.config import get_settings
 from app.services.retention import run_retention_now
 
@@ -48,7 +48,7 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT"],
         allow_headers=["Content-Type", "X-Client"],
     )
-    for module in (config, readings, stats, history, status):
+    for module in (config, limits, readings, stats, history, status):
         app.include_router(module.router)
     return app
 

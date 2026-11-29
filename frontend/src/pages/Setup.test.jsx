@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 
-import { configFixture } from '../test/fixtures.js'
+import { configFixture, limitsBench } from '../test/fixtures.js'
 import { renderAt } from '../test/render.jsx'
 import { notFound, server } from '../test/server.js'
 
@@ -92,6 +92,39 @@ describe('pantalla de setup', () => {
     expect(screen.getByText(/más de un 10 % distinto/)).toBeInTheDocument()
     await submit(user)
     expect(await screen.findByText(/Configuración guardada/)).toBeInTheDocument()
+  })
+
+  it('en el banco de pruebas acepta recipientes pequeños y lo indica', async () => {
+    let body
+    server.use(
+      http.get('/api/limits', () => HttpResponse.json(limitsBench)),
+      http.get('/api/config', notFound),
+      http.put('/api/config', async ({ request }) => {
+        body = await request.json()
+        return HttpResponse.json({ ...body, version: 1, updated_at: '', computed_volume_l: 6, warning: null })
+      }),
+    )
+    const user = userEvent.setup()
+    renderAt('/setup')
+    expect(await screen.findByText(/Banco de pruebas: esta instancia acepta/)).toBeInTheDocument()
+    expect(screen.getByText('Banco de pruebas', { selector: '.badge-text' })).toBeInTheDocument()
+    expect(screen.getByText('Entre 0.5 y 6 L')).toBeInTheDocument()
+
+    await fillForm(user, { capacity: '450', diameter: '0.2', height: '0.19' })
+    await submit(user)
+    expect(screen.getByText('La capacidad debe estar entre 0.5 y 6 L')).toBeInTheDocument()
+    expect(body).toBeUndefined()
+
+    await fillForm(user, { capacity: '6', diameter: '0.2', height: '0.19' })
+    await submit(user)
+    expect(await screen.findByText(/Configuración guardada/)).toBeInTheDocument()
+    expect(body.capacity_l).toBe(6)
+  })
+
+  it('el perfil real no muestra el aviso del banco', async () => {
+    renderAt('/setup')
+    expect(await screen.findByLabelText('Capacidad (litros)')).toBeInTheDocument()
+    expect(screen.queryByText(/Banco de pruebas/)).not.toBeInTheDocument()
   })
 
   it('muestra los errores de validación del servidor', async () => {

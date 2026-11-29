@@ -44,7 +44,8 @@ class ApiClient:
 
     def post_reading(self, liters, timestamp=None):
         """Envía `{"liters": x, "timestamp"?: ISO}`. Devuelve el código HTTP (201 = aceptada)."""
-        payload = {"liters": round(liters, 2)}
+        # 3 decimales (1 mL): necesarios para recipientes pequeños del banco de pruebas.
+        payload = {"liters": round(liters, 3)}
         if timestamp:
             payload["timestamp"] = timestamp
         status, _ = self._request("POST", "/api/readings", payload)

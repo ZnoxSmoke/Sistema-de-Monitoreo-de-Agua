@@ -73,13 +73,34 @@ class LitersTests(unittest.TestCase):
 class ThresholdTests(unittest.TestCase):
     def test_threshold_from_water_height(self):
         # área · mm: Ø 1.1 m con 2 mm ≈ 1.90 L
-        self.assertAlmostEqual(calc.change_threshold_l(1.1, 2.0), AREA * 2.0, places=6)
-        self.assertAlmostEqual(calc.change_threshold_l(1.1, 2.0), 1.90, places=2)
-        self.assertAlmostEqual(calc.change_threshold_l(0.9, 2.0), 1.27, places=2)
-        self.assertAlmostEqual(calc.change_threshold_l(1.55, 2.0), 3.77, places=2)
+        self.assertAlmostEqual(calc.change_threshold_l(1.1, 2.0, 1000), AREA * 2.0, places=6)
+        self.assertAlmostEqual(calc.change_threshold_l(1.1, 2.0, 1000), 1.90, places=2)
+        self.assertAlmostEqual(calc.change_threshold_l(0.9, 2.0, 600), 1.27, places=2)
+        self.assertAlmostEqual(calc.change_threshold_l(1.55, 2.0, 2500), 3.77, places=2)
 
-    def test_threshold_never_below_minimum(self):
-        self.assertEqual(calc.change_threshold_l(0.1, 0.1), calc.MIN_THRESHOLD_L)
+    def test_real_tanks_keep_minimum_of_0_1_l(self):
+        # En todo el rango real (450–2500 L) el mínimo es 0.1 L, como antes.
+        for capacity in (450, 1000, 2500):
+            with self.subTest(capacity=capacity):
+                self.assertEqual(calc.threshold_floor_l(capacity), calc.MIN_THRESHOLD_L)
+        self.assertEqual(calc.change_threshold_l(0.1, 0.1, 450), calc.MIN_THRESHOLD_L)
+
+    def test_bench_containers_use_2_mm_of_water(self):
+        # Banco de pruebas: mínimo = 0.1 % de la capacidad, domina el término de 2 mm.
+        self.assertAlmostEqual(calc.threshold_floor_l(6), 0.006)
+        self.assertAlmostEqual(calc.threshold_floor_l(0.5), 0.0005)
+        area_20cm = math.pi * 0.10**2
+        self.assertAlmostEqual(calc.change_threshold_l(0.20, 2.0, 6), area_20cm * 2.0)  # ≈ 0.063 L
+        self.assertAlmostEqual(calc.change_threshold_l(0.20, 2.0, 6), 0.063, places=3)
+        self.assertAlmostEqual(calc.change_threshold_l(0.08, 2.0, 0.5), 0.010, places=3)
+
+    def test_bench_liters_for_small_container(self):
+        # Recipiente de 6 L: Ø 0.20 m, h 0.19 m, sensor a 3 cm del nivel máximo.
+        small = {"capacity_l": 6.0, "diameter_m": 0.20, "height_m": 0.19, "version": 1}
+        area = math.pi * 0.10**2
+        self.assertAlmostEqual(calc.liters_remaining(0.03, small, 0.03), 5.969, places=3)
+        self.assertAlmostEqual(calc.liters_remaining(0.125, small, 0.03), area * 0.095 * 1000)
+        self.assertEqual(calc.liters_remaining(0.25, small, 0.03), 0.0)
 
     def test_should_send(self):
         self.assertTrue(calc.should_send(500.0, None, 1.9))  # Primer valor

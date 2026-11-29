@@ -7,6 +7,7 @@ Sistema de bajo costo para medir, monitorear y mostrar el nivel de un tinaco o c
 - **Firmware del ESP32:** MicroPython v1.29.0 para ESP32-WROOM-32 (`firmware/`, ver [`firmware/README.md`](firmware/README.md)).
 - **Simulador y generador del ESP32:** `tools/simulator/` y `tools/generator/` (solo datos ficticios).
 - **Contrato de la API:** [`docs/api.md`](docs/api.md).
+- **Banco de pruebas con recipientes pequeños (0.5–6 L):** [`docs/banco-de-pruebas.md`](docs/banco-de-pruebas.md).
 - **Guía para agentes y personas:** [`AGENTS.md`](AGENTS.md). Léela antes de contribuir.
 
 ## Inicio rápido

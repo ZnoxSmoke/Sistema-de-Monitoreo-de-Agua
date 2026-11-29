@@ -213,6 +213,11 @@ a {
   color: var(--text-dim);
 }
 
+.badge.bench {
+  color: var(--warn);
+  margin-right: auto;
+}
+
 .badge-text {
   color: var(--text);
 }

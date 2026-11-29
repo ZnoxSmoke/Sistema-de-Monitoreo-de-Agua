@@ -52,9 +52,10 @@ SCENARIOS = {
 }
 
 
-def change_threshold_l(diameter_m: float, threshold_mm: float) -> float:
-    """Misma regla que `firmware/lib/calc.py`: max(0.1 L, área_m² · mm)."""
-    return max(MIN_THRESHOLD_L, math.pi * (diameter_m / 2) ** 2 * threshold_mm)
+def change_threshold_l(diameter_m: float, threshold_mm: float, capacity_l: float) -> float:
+    """Misma regla que `firmware/lib/calc.py`: max(min(0.1 L, 0.1 % cap.), área_m² · mm)."""
+    floor = min(MIN_THRESHOLD_L, capacity_l * 0.001)
+    return max(floor, math.pi * (diameter_m / 2) ** 2 * threshold_mm)
 
 
 def log(message: str) -> None:
@@ -148,10 +149,10 @@ class Device:
             self.true_level = capacity * fraction
             # El último valor registrado ya no es comparable con la nueva geometría.
             self.last_sent = None
-        self.threshold_l = change_threshold_l(float(new["diameter_m"]), self.threshold_mm)
+        self.threshold_l = change_threshold_l(float(new["diameter_m"]), self.threshold_mm, capacity)
         log(
-            f"Config v{new.get('version')} aplicada: {capacity:.0f} L, "
-            f"Ø {new['diameter_m']} m, h {new['height_m']} m | umbral {self.threshold_l:.2f} L"
+            f"Config v{new.get('version')} aplicada: {capacity:g} L, "
+            f"Ø {new['diameter_m']} m, h {new['height_m']} m | umbral {self.threshold_l:.3f} L"
         )
         self.config = new
         self.version = new.get("version")
@@ -222,7 +223,10 @@ class Device:
 
     def measure(self) -> float:
         """Litros 'medidos': nivel ficticio + ruido pequeño (< umbral), acotado."""
-        noise = self.rng.uniform(-0.04, 0.04)
+        # ±0.04 L en tinacos; en recipientes pequeños, menos de la mitad del umbral para que
+        # dos mediciones ruidosas nunca lo superen (escenario `estable` sin envíos).
+        amplitude = min(0.04, self.threshold_l * 0.4)
+        noise = self.rng.uniform(-amplitude, amplitude)
         return min(max(self.true_level + noise, 0.0), self.capacity)
 
     # ------------------------------------------------------------- ciclo

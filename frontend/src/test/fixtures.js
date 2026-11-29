@@ -60,3 +60,6 @@ export const historyFixture = [
 
 export const statusOnline = { online: true, last_seen: '2026-01-10T11:59:55Z' }
 export const statusOffline = { online: false, last_seen: '2026-01-10T11:40:00Z' }
+
+export const limitsReal = { profile: 'real', capacity_min_l: 450, capacity_max_l: 2500 }
+export const limitsBench = { profile: 'banco', capacity_min_l: 0.5, capacity_max_l: 6 }

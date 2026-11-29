@@ -3,13 +3,18 @@
 const LOCALE = 'es-MX'
 
 const litersFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 })
+// Recipientes pequeños (banco de pruebas): 2 decimales para que se vean cambios de ~10 mL.
+const smallLitersFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 })
 const percentFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 })
 const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
 const timeFormat = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' })
 const dateFormat = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' })
 
-export const formatLiters = (value) =>
-  value === null || value === undefined ? '—' : `${litersFormat.format(value)} L`
+export const formatLiters = (value) => {
+  if (value === null || value === undefined) return '—'
+  const format = Math.abs(value) < 10 ? smallLitersFormat : litersFormat
+  return `${format.format(value)} L`
+}
 
 export const formatPercent = (value) =>
   value === null || value === undefined ? '—' : `${percentFormat.format(value)} %`

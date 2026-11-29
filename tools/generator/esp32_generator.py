@@ -38,7 +38,7 @@ from urllib.parse import urlsplit
 CYCLE_SECONDS = 10  # Intervalo de medición del ESP32 (no cambiar sin acuerdo).
 MIN_THRESHOLD_L = 0.1  # Umbral mínimo de envío (igual que el firmware; no cambiar sin acuerdo).
 DEFAULT_THRESHOLD_MM = 2.0  # mm de altura de agua (igual que CHANGE_THRESHOLD_MM del firmware).
-NOISE_L = 0.04  # Ruido de medición ficticio, siempre menor que el umbral.
+NOISE_L = 0.04  # Ruido de medición ficticio en tinacos (en recipientes pequeños se reduce).
 WEB_HEADERS = {"X-Client": "web"}  # Solo para lecturas auxiliares (no cuentan como el dispositivo).
 
 # Probabilidad de que empiece un uso de agua en un ciclo de 10 s, por hora local.
@@ -58,9 +58,10 @@ NIGHT_PUMP_HOUR = 3  # Bombeo nocturno si el nivel está por debajo de NIGHT_PUM
 NIGHT_PUMP_BELOW = 0.70
 
 
-def change_threshold_l(diameter_m: float, threshold_mm: float) -> float:
-    """Misma regla que `firmware/lib/calc.py`: max(0.1 L, área_m² · mm)."""
-    return max(MIN_THRESHOLD_L, math.pi * (diameter_m / 2) ** 2 * threshold_mm)
+def change_threshold_l(diameter_m: float, threshold_mm: float, capacity_l: float) -> float:
+    """Misma regla que `firmware/lib/calc.py`: max(min(0.1 L, 0.1 % cap.), área_m² · mm)."""
+    floor = min(MIN_THRESHOLD_L, capacity_l * 0.001)
+    return max(floor, math.pi * (diameter_m / 2) ** 2 * threshold_mm)
 
 
 def log(message: str) -> None:
@@ -212,8 +213,10 @@ class WaterModel:
         self.capacity = new_capacity
         self.level = fraction * new_capacity
 
-    def measure(self) -> float:
-        noise = self.rng.uniform(-NOISE_L, NOISE_L)
+    def measure(self, threshold_l: float = 1.0) -> float:
+        # Siempre menos de la mitad del umbral: el ruido solo nunca provoca un envío.
+        amplitude = min(NOISE_L, threshold_l * 0.4)
+        noise = self.rng.uniform(-amplitude, amplitude)
         return min(max(self.level + noise, 0.0), self.capacity)
 
 
@@ -233,7 +236,9 @@ def run_history(args: argparse.Namespace) -> int:
     api = ApiClient(args.api)
     config = require_config(api)
     capacity = float(config["capacity_l"])
-    threshold_l = change_threshold_l(float(config["diameter_m"]), args.threshold_mm)
+    threshold_l = change_threshold_l(
+        float(config["diameter_m"]), args.threshold_mm, float(config["capacity_l"])
+    )
     now = datetime.now(UTC)
     until = (datetime.fromisoformat(args.until).astimezone(UTC) if args.until else now).replace(
         microsecond=0
@@ -265,7 +270,7 @@ def run_history(args: argparse.Namespace) -> int:
             # Últimas horas: acerca el nivel gradualmente al valor final pedido.
             target = min(max(args.end_liters, 0.0), capacity)
             model.level += (target - model.level) / max(remaining, 1)
-        measured = model.measure()
+        measured = model.measure(threshold_l)
         if last_sent is None or abs(measured - last_sent) > threshold_l:
             api.post_reading(measured, timestamp=moment)
             last_sent = round(measured, 2)
@@ -311,7 +316,9 @@ def run_live(args: argparse.Namespace) -> int:
                         start = capacity * 0.7
                     model = WaterModel(capacity=capacity, level=min(start, capacity), rng=rng)
                     version = config["version"]
-                    threshold_l = change_threshold_l(float(config["diameter_m"]), args.threshold_mm)
+                    threshold_l = change_threshold_l(
+                        float(config["diameter_m"]), args.threshold_mm, float(config["capacity_l"])
+                    )
                     log(
                         f"Config v{version}: {capacity:.0f} L | umbral {threshold_l:.2f} L | "
                         f"nivel inicial {model.level:.1f} L"
@@ -319,7 +326,9 @@ def run_live(args: argparse.Namespace) -> int:
                 elif config["version"] != version:
                     model.rescale(float(config["capacity_l"]))
                     version = config["version"]
-                    threshold_l = change_threshold_l(float(config["diameter_m"]), args.threshold_mm)
+                    threshold_l = change_threshold_l(
+                        float(config["diameter_m"]), args.threshold_mm, float(config["capacity_l"])
+                    )
                     last_sent = None
                     log(
                         f"Config v{version} aplicada: {model.capacity:.0f} L | "
@@ -328,7 +337,7 @@ def run_live(args: argparse.Namespace) -> int:
 
                 if model is not None:
                     model.step(sim_clock)
-                    measured = model.measure()
+                    measured = model.measure(threshold_l)
                     if last_sent is None or abs(measured - last_sent) > threshold_l:
                         reading_id = api.post_reading(measured)  # Sin timestamp: hora del servidor.
                         last_sent = round(measured, 2)

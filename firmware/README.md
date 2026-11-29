@@ -44,7 +44,7 @@ El sensor va **arriba del contenedor, mirando hacia el agua**, centrado y lejos 
 4. Si `|litros − último_enviado| > umbral`, hace `POST /api/readings` con `{"liters": x}` y `"timestamp"` si NTP sincronizó. El último enviado solo se actualiza con `201`.
 5. Errores de red: espera 2, 4, 8 … hasta 60 s entre intentos, sin dejar de medir.
 
-**Umbral de envío:** `max(0.1 L, área_m² · CHANGE_THRESHOLD_MM)`. Con 2 mm: Ø 1.1 m → 1.9 L, Ø 0.9 m → 1.3 L, Ø 1.55 m → 3.8 L. Se usa porque el HC-SR04 tiene ≈ 3 mm de resolución y 0.1 L equivale a ~0.1 mm de agua.
+**Umbral de envío:** `max(min(0.1 L, 0.1 % capacidad), área_m² · CHANGE_THRESHOLD_MM)`. Con 2 mm: Ø 1.1 m → 1.9 L, Ø 0.9 m → 1.3 L, Ø 1.55 m → 3.8 L; en el banco de pruebas, 6 L Ø 0.2 m → 0.063 L. Se usa porque el HC-SR04 tiene ≈ 3 mm de resolución y 0.1 L equivale a ~0.1 mm de agua.
 
 ## Puesta en marcha
 
@@ -76,6 +76,10 @@ pip install -r requirements-tools.txt          # esptool, mpremote, mpy-cross
 3. En el REPL deberías ver `[config] v1 …`, `[medición] …` cada 10 s y `[envío] … -> 201`.
 4. En la web: "Dispositivo conectado" y la lectura en el panel.
 5. Cuando todo funcione, cambia `API_URL` a la API real (`agua_dev`). **No hace falta cambiar nada más.**
+
+### Sin tinaco: banco de pruebas
+
+Para probar con un recipiente de **0.5 a 6 L** se usa una instancia aparte de la API con el perfil `banco` (puerto 8002, base `agua_banco`). El firmware es el mismo: solo cambia `API_URL`. Guía completa para Windows: [`docs/banco-de-pruebas.md`](../docs/banco-de-pruebas.md).
 
 ### Log esperado
 

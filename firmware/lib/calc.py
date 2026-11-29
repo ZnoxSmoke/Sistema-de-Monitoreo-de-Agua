@@ -9,7 +9,8 @@ import math
 SPEED_OF_SOUND_M_S = 343.0  # Velocidad del sonido fija (20 °C), sin compensación.
 MIN_DISTANCE_M = 0.02  # Zona ciega del HC-SR04.
 MAX_DISTANCE_M = 4.0  # Alcance máximo útil del HC-SR04.
-MIN_THRESHOLD_L = 0.1  # Umbral mínimo de envío.
+MIN_THRESHOLD_L = 0.1  # Umbral mínimo de envío para tinacos.
+THRESHOLD_FLOOR_RATIO = 0.001  # En recipientes pequeños el mínimo es el 0.1 % de la capacidad.
 
 CONFIG_KEYS = ("capacity_l", "diameter_m", "height_m", "version")
 
@@ -55,12 +56,20 @@ def percentage(liters, capacity_l):
     return clamp(liters / capacity_l * 100, 0.0, 100.0)
 
 
-def change_threshold_l(diameter_m, threshold_mm):
-    """Umbral de envío: max(0.1 L, área · mm de altura de agua).
+def threshold_floor_l(capacity_l):
+    """Mínimo del umbral: min(0.1 L, 0.1 % de la capacidad).
+
+    En tinacos (≥ 450 L) siempre es 0.1 L; solo baja en recipientes del banco de pruebas.
+    """
+    return min(MIN_THRESHOLD_L, capacity_l * THRESHOLD_FLOOR_RATIO)
+
+
+def change_threshold_l(diameter_m, threshold_mm, capacity_l):
+    """Umbral de envío: max(mínimo, área · mm de altura de agua).
 
     área_m² · (mm / 1000) m · 1000 L/m³ = área_m² · mm.
     """
-    return max(MIN_THRESHOLD_L, cross_section_m2(diameter_m) * threshold_mm)
+    return max(threshold_floor_l(capacity_l), cross_section_m2(diameter_m) * threshold_mm)
 
 
 def should_send(liters, last_sent, threshold_l):

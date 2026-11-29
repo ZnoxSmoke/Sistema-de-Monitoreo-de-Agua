@@ -23,7 +23,7 @@ Guía para agentes de código (y personas) que trabajen en este repositorio. Lé
 2. Tratar al backend como si recibiera datos de un **ESP32 real**: el simulador y el hardware deben ser indistinguibles para la API (sección 0.4).
 3. Hacer todas las pruebas **únicamente con datos ficticios** (sección 11).
 4. Recibir los **litros ya calculados** por el ESP32; la API nunca calcula litros a partir de distancias.
-5. Validar las entradas en cliente y en servidor (rango de capacidad 450–2500 L, diámetro y altura > 0).
+5. Validar las entradas en cliente y en servidor (rango de capacidad 450–2500 L en el perfil `real`, 0.5–6 L solo en el perfil `banco`; diámetro y altura > 0).
 6. Actualizar este archivo, el cliente del frontend, el simulador, el generador y el firmware en el mismo cambio cuando se modifique un endpoint o un payload.
 7. Mantener al firmware, al simulador y al generador con **la misma regla de envío** (umbral de la sección 4.2): el simulador debe comportarse ante la API igual que el hardware.
 
@@ -34,7 +34,7 @@ Guía para agentes de código (y personas) que trabajen en este repositorio. Lé
 3. **No incluir lógica de simulación en código de producción:** nada de banderas tipo `if SIMULATION`, endpoints de depuración que inyecten datos, ni datos falsos escritos a mano en componentes React.
 4. **No mezclar datos ficticios con una base de datos real:** las pruebas y el simulador usan su propia base de datos (`DATABASE_URL_TEST` o equivalente).
 5. **No crear mocks de componentes físicos** (sensor, WiFi del ESP32, etc.). Lo único que se simula es lo que el ESP32 le envía y le pide a la API. En el firmware solo se prueban en la PC las **funciones puras** (cálculos, filtros, umbral, validación de la config), que no tocan `machine`, `network` ni `ntptime`; el resto se verifica en la placa real.
-6. No cambiar el **intervalo de 10 s**, la **regla del umbral de envío** (sección 4.2), la **velocidad del sonido fija de 343 m/s**, el **rango de 450–2500 L** ni las opciones de retención sin confirmarlo.
+6. No cambiar el **intervalo de 10 s**, la **regla del umbral de envío** (sección 4.2), la **velocidad del sonido fija de 343 m/s**, el **rango de 450–2500 L** (perfil `real`), el **rango del banco de pruebas (0.5–6 L)** ni las opciones de retención sin confirmarlo.
 7. Ver además la sección 12.
 
 ### 0.4 Principio de intercambiabilidad: simulador → hardware real
@@ -72,7 +72,7 @@ Sistema de bajo costo que **mide, monitorea y muestra** el nivel de agua de un c
 ├── README.md
 ├── docker-compose.yml        # PostgreSQL 18 (puerto 5433 del host)
 ├── .env.example              # plantilla de variables (copiar a .env y backend/.env)
-├── docker/postgres/          # script que crea las bases agua_test y agua_sim
+├── docker/postgres/          # script que crea las bases agua_test, agua_sim y agua_banco
 ├── backend/                  # FastAPI + SQLAlchemy (entorno virtual propio en backend/.venv)
 │   ├── requirements.txt      # dependencias de producción
 │   ├── requirements-dev.txt  # + pruebas y lint (incluye requirements.txt)
@@ -124,6 +124,7 @@ docker compose up -d                      # crea agua_dev, agua_test y agua_sim 
 | `agua_dev` (`DATABASE_URL`) | Desarrollo y ESP32 real. **Nunca** se le apunta el simulador. |
 | `agua_test` (`DATABASE_URL_TEST`) | Pruebas automáticas (`pytest` la recrea con las migraciones). |
 | `agua_sim` (`DATABASE_URL_SIM`) | API levantada para el simulador del ESP32. |
+| `agua_banco` (`DATABASE_URL_BANCO`) | Banco de pruebas con recipientes pequeños (API con `CAPACITY_PROFILE=banco`). |
 
 **Backend**
 ```bash
@@ -166,6 +167,15 @@ python esp32_generator.py --api http://localhost:8001 historial --days 12   # d�
 python esp32_generator.py --api http://localhost:8001 vivo                  # tiempo real
 ```
 
+**Banco de pruebas con recipientes pequeños (perfil `banco`, contra agua_banco)**: instancia aparte en `:8002` (API) y `:5175` (web). Guía completa para Windows/PowerShell en `docs/banco-de-pruebas.md`.
+```bash
+cd backend   # con el venv activo
+export DATABASE_URL=$(grep ^DATABASE_URL_BANCO= .env | cut -d= -f2-) CAPACITY_PROFILE=banco CORS_ORIGINS=http://localhost:5175
+alembic upgrade head
+uvicorn app.main:app --host 0.0.0.0 --port 8002
+cd ../frontend && VITE_API_PROXY_TARGET=http://localhost:8002 npx vite --port 5175 --bypass-lock
+```
+
 **Firmware del ESP32 (MicroPython v1.29.0, `ESP32_GENERIC`)**: detalle en `firmware/README.md`.
 ```bash
 cd firmware
@@ -185,7 +195,7 @@ for f in boot.py main.py lib/*.py; do mpy-cross -march=xtensawin -o /tmp/x.mpy "
 ### 4.1 Interfaz
 
 1. **Pantalla de setup (ruta separada, p. ej. `/setup`)** con:
-   1. Capacidad del contenedor: **450 a 2,500 litros**.
+   1. Capacidad del contenedor: **450 a 2,500 litros**. *(Solo en una instancia del **banco de pruebas** — `CAPACITY_PROFILE=banco`, base `agua_banco` — se aceptan recipientes de **0.5 a 6 L**; ver sección 4.4.)*
    2. Diámetro del contenedor, en **metros**.
    3. Altura del contenedor, en **metros**.
    4. Cada cuántos días se **limpian los datos crudos** y se guardan las estadísticas como históricos: **3 días, 5 días o una semana**.
@@ -202,15 +212,31 @@ for f in boot.py main.py lib/*.py; do mpy-cross -march=xtensawin -o /tmp/x.mpy "
 3. **Umbral de envío** (acordado; sustituye al umbral fijo de 0.1 L, que era menor que la resolución del HC-SR04 de ≈ 3 mm):
 
    ```
-   umbral_L = max(0.1, área_m² · CHANGE_THRESHOLD_MM)      con área_m² = π · (diametro_m / 2)²
+   umbral_L = max(mínimo, área_m² · CHANGE_THRESHOLD_MM)   con área_m² = π · (diametro_m / 2)²
+   mínimo   = min(0.1, 0.1 % · capacidad_L)
    ```
 
-   `CHANGE_THRESHOLD_MM` = **2 mm** de altura de agua por defecto (configurable en `firmware/settings.py`). Ejemplos: Ø 1.1 m → 1.9 L; Ø 0.9 m → 1.3 L; Ø 1.55 m → 3.8 L. El mínimo de 0.1 L se conserva.
+   En los tinacos reales (≥ 450 L) `mínimo` siempre es **0.1 L** (idéntico a la regla anterior); solo baja en los recipientes del banco de pruebas (6 L Ø 0.20 m → 0.063 L; 0.5 L Ø 0.08 m → 0.010 L). *(Acordado con el responsable del proyecto.)*
+
+   `CHANGE_THRESHOLD_MM` = **2 mm** de altura de agua por defecto (configurable en `firmware/settings.py`). Ejemplos: Ø 1.1 m → 1.9 L; Ø 0.9 m → 1.3 L; Ø 1.55 m → 3.8 L. En los tinacos el mínimo de 0.1 L se conserva.
 4. **Filtrado:** en cada ciclo toma 7 mediciones (separadas 60 ms), usa la **mediana** de las válidas y suaviza los litros con una **media móvil exponencial** (α = 0.3). El suavizado se reinicia al cambiar la `version` de la config.
 
 ### 4.3 Aplicación (API)
 
 1. La API **recibe los litros restantes ya calculados** por el ESP32 (no recalcula desde la distancia cruda).
+
+### 4.4 Banco de pruebas (recipientes pequeños)
+
+Para probar el hardware sin un tinaco real existe un **perfil de capacidad** que se elige por variable de entorno al levantar la API:
+
+| `CAPACITY_PROFILE` | Capacidad | Base de datos | Uso |
+|---|---|---|---|
+| `real` (por defecto) | 450–2500 L | `agua_dev` | Instalación real. **Cifras sin cambios.** |
+| `banco` | 0.5–6 L | `agua_banco` | Pruebas físicas del ESP32 con recipientes pequeños. |
+
+- No es lógica de simulación: el ESP32 mide de verdad; solo cambia el rango de capacidad que acepta la API. El firmware no tiene ningún modo especial (solo cambia `API_URL`).
+- La instancia del banco se levanta **aparte** (puertos sugeridos: API 8002, web 5175) y **siempre** contra `agua_banco`. Nunca uses `CAPACITY_PROFILE=banco` contra `agua_dev`.
+- El frontend lee el rango de `GET /api/limits` y muestra el aviso "Banco de pruebas". Guía para Windows: `docs/banco-de-pruebas.md`.
 
 ## 5. Reglas de dominio y cálculos
 
@@ -233,7 +259,7 @@ porcentaje       = litros_restantes / capacidad_L · 100
 
 **Reglas que sí aplican al backend y al frontend:**
 
-- **Validación en setup:** capacidad entre **450 y 2500 L**; diámetro y altura > 0. Si `volumen_total_L` calculado difiere notablemente de la capacidad declarada (p. ej. > 10 %), **advertir** al usuario sin bloquear el guardado.
+- **Validación en setup:** capacidad entre **450 y 2500 L** (perfil `real`; 0.5–6 L en el perfil `banco`, sección 4.4); diámetro y altura > 0. Si `volumen_total_L` calculado difiere notablemente de la capacidad declarada (p. ej. > 10 %), **advertir** al usuario sin bloquear el guardado.
 - **Estadísticas:** promedio, desviación estándar, máximo y mínimo sobre los **litros restantes** (una sola convención en toda la app).
 - **Ponderación por tiempo:** como el ESP32 solo registra cambios, cada lectura se considera vigente hasta la siguiente. El promedio y la desviación estándar (y el promedio de cada barra del histograma) se calculan **ponderados por tiempo**, no como promedio simple de filas.
 - **Retención de datos:**
@@ -256,6 +282,7 @@ porcentaje       = litros_restantes / capacidad_L · 100
 | `GET` | `/api/stats` | Frontend | Promedio, desv. estándar, máx. y mín. del periodo vigente. |
 | `GET` | `/api/history` | Frontend | Promedios por periodo para el histograma. |
 | `GET` | `/api/status` | Frontend | `{ online, last_seen }`: si el dispositivo está consultando la API. |
+| `GET` | `/api/limits` | Frontend | `{ profile, capacity_min_l, capacity_max_l }`: rango de capacidad del perfil activo (`real` o `banco`). |
 
 Reglas del contrato:
 
@@ -271,6 +298,7 @@ Decisiones de implementación (acordadas):
 - **`GET /api/config` sin configuración:** responde `404` (y aun así cuenta como consulta del dispositivo). El ESP32 debe seguir sondeando hasta que se haga el setup.
 - **Respuesta de `GET /api/config`:** `{capacity_l, diameter_m, height_m, raw_retention_days, history_retention_weeks, version, updated_at}`. `version` es un entero que se incrementa en cada `PUT`.
 - **`PUT /api/config`** devuelve lo mismo más `computed_volume_l` y `warning` (texto o `null`) si el volumen del cilindro difiere > 10 % de la capacidad. La advertencia no bloquea el guardado.
+- **Capacidad por perfil:** `PUT /api/config` valida `capacity_l` con el perfil activo (`real` 450–2500 L, `banco` 0.5–6 L); fuera de rango → `422` con el mensaje "La capacidad debe estar entre X y Y L".
 - **Retención permitida:** `raw_retention_days` ∈ {3, 5, 7}; `history_retention_weeks` ∈ {1, 2, 3, 4} y siempre `history_retention_weeks · 7 > raw_retention_days`.
 - **`POST /api/readings`:** `liters` estricto (número entero o decimal, no cadenas ni booleanos). Responde `201 {"id", "liters"}`. Un duplicado exacto (mismo `timestamp` y `liters`) no se inserta otra vez y devuelve el `id` existente. Un `timestamp` adelantado más de 60 s respecto al servidor se reemplaza por la hora del servidor. Las lecturas que llegan tarde se ordenan por su `timestamp`.
 - **`GET /api/readings?from=&to=`:** por defecto, últimas 24 h. Incluye como primer elemento la última lectura anterior a `from` (el valor vigente al inicio del rango) para dibujar la línea escalonada.
@@ -278,9 +306,9 @@ Decisiones de implementación (acordadas):
 
 ## 7. Base de datos (PostgreSQL + SQLAlchemy)
 
-Tablas (migración inicial `backend/alembic/versions/0001_esquema_inicial.py`):
+Tablas (migraciones `backend/alembic/versions/0001_esquema_inicial.py` y `0002_capacidad_banco_de_pruebas.py`):
 
-- `container_config` — capacity_l, diameter_m, height_m, raw_retention_days (3/5/7), history_retention_weeks (1–4), version, updated_at. Una sola fila (`id = 1`, con restricción CHECK).
+- `container_config` — capacity_l (CHECK 0.5–2500, migración `0002`; el rango exacto lo valida la API según el perfil), diameter_m, height_m, raw_retention_days (3/5/7), history_retention_weeks (1–4), version, updated_at. Una sola fila (`id = 1`, con restricción CHECK).
 - `readings` — id, liters, created_at (índice por `created_at`). Datos crudos (solo cambios).
 - `history_periods` — id, period_start (**único**, hace idempotente la agregación), period_end, avg, std_dev, max, min, samples. Datos históricos para el histograma.
 - `device_status` — una sola fila (`id = 1`) con `last_seen_at`.
@@ -329,7 +357,7 @@ Implementado en MicroPython v1.29.0 (`ESP32_GENERIC`) para la placa de 38 pines 
 - `LevelChart` debe dibujarse como **línea escalonada** (`stepped`), porque cada valor se mantiene hasta la siguiente lectura.
 - El dashboard muestra la **hora de la última lectura** y el estado de conexión (`/api/status`). Que la última lectura sea antigua no implica falla.
 - Registra solo los módulos de Chart.js que uses (`Chart.register(...)`) y actualiza o destruye las gráficas correctamente para evitar fugas de memoria.
-- Valida los formularios del setup en el cliente (rango 450–2500 L, valores positivos) **y** en la API (Pydantic).
+- Valida los formularios del setup en el cliente (rango del perfil activo obtenido de `GET /api/limits`, 450–2500 L por defecto; valores positivos) **y** en la API (Pydantic).
 - Muestra estados de **carga, error, sin datos y dispositivo desconectado**.
 - **Nunca** pongas datos de ejemplo escritos en el código de los componentes; los datos siempre vienen de la API.
 - La interfaz debe ser **intuitiva y reactiva** (adaptable a móvil y escritorio).
@@ -404,7 +432,7 @@ Complementa al simulador para **visualizar** la app con datos realistas: el modo
 ### 11.3 Pruebas del frontend
 
 - Usa fixtures o un servidor de mocks con respuestas ficticias de la API (sección 6).
-- Cubre: validación del formulario de setup (rango 450–2500 L), estados de carga/error/sin datos/desconectado y renderizado de las gráficas con series ficticias.
+- Cubre: validación del formulario de setup (rango 450–2500 L y perfil banco 0.5–6 L), estados de carga/error/sin datos/desconectado y renderizado de las gráficas con series ficticias.
 
 ### 11.3.1 Pruebas del firmware (`firmware/tests/`)
 
@@ -420,7 +448,7 @@ Complementa al simulador para **visualizar** la app con datos realistas: el modo
 
 ## 12. Límites y cosas que NO debes hacer
 
-- No cambies el **intervalo de 10 s**, la **regla del umbral de envío** (sección 4.2), la **velocidad del sonido de 343 m/s**, el **rango de 450–2500 L** ni las opciones de retención sin confirmarlo.
+- No cambies el **intervalo de 10 s**, la **regla del umbral de envío** (sección 4.2), la **velocidad del sonido de 343 m/s**, el **rango de 450–2500 L**, el **rango del banco (0.5–6 L)** ni las opciones de retención sin confirmarlo.
 - No muevas el cálculo de litros al backend ni al frontend: el ESP32 calcula y la API recibe litros.
 - No cambies el cableado de referencia (pines) sin actualizar `settings.example.py`, `firmware/README.md` y la sección 8.
 - No subas secretos (WiFi, `DATABASE_URL`, tokens) ni archivos `.env` al repositorio.

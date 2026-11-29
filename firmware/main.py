@@ -97,14 +97,14 @@ class Device:
         """Aplica una config nueva: recalcula el umbral y reinicia el filtrado."""
         self.config = config
         self.threshold_l = calc.change_threshold_l(
-            config["diameter_m"], self.s["CHANGE_THRESHOLD_MM"]
+            config["diameter_m"], self.s["CHANGE_THRESHOLD_MM"], config["capacity_l"]
         )
         self.ema.reset()
         self.last_sent = None  # La nueva geometría cambia los litros: se reenvía el valor.
         if save and not config_store.save(config):
             log("[config] no se pudo guardar en flash")
         log(
-            "[config] v{}: {:.0f} L, Ø {:.3f} m, h {:.3f} m | umbral {:.2f} L".format(
+            "[config] v{}: {:g} L, Ø {:.3f} m, h {:.3f} m | umbral {:.3f} L".format(
                 config["version"],
                 config["capacity_l"],
                 config["diameter_m"],
@@ -182,7 +182,7 @@ class Device:
         liters, distance, valid = result
         if self.s["DEBUG"]:
             log(
-                "[medición] {:.2f} L ({:.1f} %) | d={:.3f} m | válidas {}/{}".format(
+                "[medición] {:.3f} L ({:.1f} %) | d={:.3f} m | válidas {}/{}".format(
                     liters,
                     calc.percentage(liters, self.config["capacity_l"]),
                     distance,
@@ -201,8 +201,8 @@ class Device:
             self.network_failed(error)
             return
         if status == 201:
-            self.last_sent = round(liters, 2)
-            log(f"[envío] {self.last_sent:.2f} L -> 201")
+            self.last_sent = round(liters, 3)
+            log(f"[envío] {self.last_sent:.3f} L -> 201")
         else:
             log("[envío] lectura rechazada:", status)
 

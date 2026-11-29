@@ -64,6 +64,7 @@ async function orNull(promise) {
 
 export const api = {
   getConfig: (opts) => orNull(request('/api/config', opts)),
+  getLimits: (opts) => request('/api/limits', opts),
   saveConfig: (config, opts) => request('/api/config', { ...opts, method: 'PUT', body: config }),
   getLatestReading: (opts) => orNull(request('/api/readings/latest', opts)),
   getReadings: ({ from, to } = {}, opts) =>

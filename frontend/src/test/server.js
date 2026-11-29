@@ -6,6 +6,7 @@ import {
   configFixture,
   historyFixture,
   latestFixture,
+  limitsReal,
   readingsFixture,
   statsFixture,
   statusOnline,
@@ -13,6 +14,7 @@ import {
 
 export const handlers = [
   http.get('/api/config', () => HttpResponse.json(configFixture)),
+  http.get('/api/limits', () => HttpResponse.json(limitsReal)),
   http.put('/api/config', async ({ request }) => {
     const body = await request.json()
     return HttpResponse.json({

@@ -1,10 +1,10 @@
 from datetime import datetime
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-CAPACITY_MIN_L = 450
-CAPACITY_MAX_L = 2500
+from app.core.config import get_settings
+
 RawRetentionDays = Literal[3, 5, 7]
 HistoryRetentionWeeks = Literal[1, 2, 3, 4]
 
@@ -14,11 +14,20 @@ class ConfigIn(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    capacity_l: float = Field(ge=CAPACITY_MIN_L, le=CAPACITY_MAX_L, allow_inf_nan=False)
+    capacity_l: float = Field(gt=0, allow_inf_nan=False)
     diameter_m: float = Field(gt=0, allow_inf_nan=False)
     height_m: float = Field(gt=0, allow_inf_nan=False)
     raw_retention_days: RawRetentionDays
     history_retention_weeks: HistoryRetentionWeeks
+
+    @field_validator("capacity_l")
+    @classmethod
+    def capacity_in_profile_range(cls, value: float) -> float:
+        """Rango del perfil activo: `real` 450–2500 L (por defecto) o `banco` 0.5–6 L."""
+        low, high = get_settings().capacity_limits
+        if not low <= value <= high:
+            raise ValueError(f"La capacidad debe estar entre {low:g} y {high:g} L")
+        return value
 
     @model_validator(mode="after")
     def history_longer_than_raw(self) -> Self:
@@ -39,6 +48,14 @@ class ConfigOut(BaseModel):
     history_retention_weeks: int
     version: int
     updated_at: datetime
+
+
+class LimitsOut(BaseModel):
+    """Límites de validación del perfil activo (los usa el setup del frontend)."""
+
+    profile: str
+    capacity_min_l: float
+    capacity_max_l: float
 
 
 class ConfigSaved(ConfigOut):

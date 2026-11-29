@@ -5,10 +5,10 @@ import { ApiError, api } from '../api/client.js'
 import Banner from '../components/Banner.jsx'
 import StateMessage from '../components/StateMessage.jsx'
 import {
-  CAPACITY_MAX_L,
-  CAPACITY_MIN_L,
+  capacityRangeText,
   HISTORY_RETENTION_OPTIONS,
   RAW_RETENTION_OPTIONS,
+  REAL_LIMITS,
   toConfigPayload,
   validateConfig,
   volumeWarning,
@@ -46,12 +46,16 @@ export default function Setup() {
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState(null)
   const [serverErrors, setServerErrors] = useState({})
+  const [limits, setLimits] = useState(REAL_LIMITS)
 
   useEffect(() => {
     const controller = new AbortController()
-    api
-      .getConfig({ signal: controller.signal })
-      .then((config) => {
+    const { signal } = controller
+    // Si /api/limits falla se usan los límites reales; la API valida de todos modos.
+    const limitsRequest = api.getLimits({ signal }).catch(() => null)
+    Promise.all([api.getConfig({ signal }), limitsRequest])
+      .then(([config, activeLimits]) => {
+        if (activeLimits) setLimits(activeLimits)
         if (config) setValues(toForm(config))
         setLoadState({ loading: false, error: null })
       })
@@ -64,7 +68,7 @@ export default function Setup() {
   const activeServerErrors = Object.fromEntries(
     Object.entries(serverErrors).filter(([, message]) => message),
   )
-  const errors = { ...validateConfig(values), ...activeServerErrors }
+  const errors = { ...validateConfig(values, limits), ...activeServerErrors }
   const warning = volumeWarning(values)
   const showError = (field) => (submitted || touched[field]) && errors[field]
 
@@ -79,7 +83,7 @@ export default function Setup() {
     event.preventDefault()
     setSubmitted(true)
     setResult(null)
-    if (Object.keys(validateConfig(values)).length > 0) return
+    if (Object.keys(validateConfig(values, limits)).length > 0) return
     setSaving(true)
     try {
       const saved = await api.saveConfig(toConfigPayload(values))
@@ -131,6 +135,13 @@ export default function Setup() {
         </Link>
       </header>
 
+      {limits.profile === 'banco' && (
+        <Banner kind="warn">
+          Banco de pruebas: esta instancia acepta recipientes de{' '}
+          {limits.capacity_min_l.toLocaleString('es-MX')} a{' '}
+          {limits.capacity_max_l.toLocaleString('es-MX')} L. No es la instalación real.
+        </Banner>
+      )}
       {loadState.error && (
         <Banner kind="error">
           No se pudo cargar la configuración actual: {loadState.error.message}.
@@ -155,13 +166,13 @@ export default function Setup() {
               className="input"
               type="number"
               inputMode="decimal"
-              min={CAPACITY_MIN_L}
-              max={CAPACITY_MAX_L}
+              min={limits.capacity_min_l}
+              max={limits.capacity_max_l}
               step="any"
               {...fieldProps('capacity_l')}
             />
             <span className="field-hint" id="capacity_l-hint">
-              Entre {CAPACITY_MIN_L} y {CAPACITY_MAX_L.toLocaleString('es-MX')} L
+              {capacityRangeText(limits)}
             </span>
             {fieldError('capacity_l')}
           </div>
