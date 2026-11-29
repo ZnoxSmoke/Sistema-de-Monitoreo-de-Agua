@@ -1,0 +1,5 @@
+# Herramientas de PC para el firmware (NO se instalan en el ESP32 ni en el backend).
+# Instalar en un venv propio: cd firmware && python -m venv .venv && pip install -r requirements-tools.txt
+esptool>=5.0          # borrar y flashear MicroPython en el ESP32
+mpremote>=1.29        # copiar archivos, ver el REPL y reiniciar la placa
+mpy-cross==1.29.*     # compilar con el compilador de MicroPython v1.29 (verifica la sintaxis)

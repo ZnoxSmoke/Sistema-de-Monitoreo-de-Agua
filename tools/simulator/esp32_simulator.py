@@ -6,7 +6,8 @@ Se comporta ante la API exactamente como lo hará el hardware real (AGENTS.md, s
 - Cada ciclo de 10 s consulta `GET /api/config`; si cambió `version`, recalcula.
 - Genera un nivel ficticio en litros (0 ≤ litros ≤ capacidad).
 - Solo hace `POST /api/readings` con `{"liters": ...}` si la diferencia respecto al
-  último valor registrado es mayor a 0.1 L. `timestamp` es opcional (`--timestamp`).
+  último valor registrado supera el umbral de envío del firmware (AGENTS.md, sección 4.2):
+  `max(0.1 L, área_m² · mm)`, con 2 mm por defecto. `timestamp` es opcional (`--timestamp`).
 - Si falla la red, reintenta con espera acotada sin detener su ciclo de medición.
 - No envía el header `X-Client` (ese header solo lo envía el frontend).
 
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import random
 import sys
@@ -30,7 +32,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 CYCLE_SECONDS = 10.0  # Intervalo de medición del ESP32 (no cambiar sin acuerdo).
-THRESHOLD_L = 0.1  # Umbral de cambio para enviar una lectura (no cambiar sin acuerdo).
+MIN_THRESHOLD_L = 0.1  # Umbral mínimo de envío (igual que el firmware; no cambiar sin acuerdo).
+DEFAULT_THRESHOLD_MM = 2.0  # mm de altura de agua (igual que CHANGE_THRESHOLD_MM del firmware).
 HTTP_TIMEOUT_S = 5.0
 MAX_BACKOFF_S = 60.0
 # URL a la que se apunta durante el escenario `api_caida` (puerto sin servicio).
@@ -47,6 +50,11 @@ SCENARIOS = {
     "duplicados": "Envía cada lectura dos veces con el mismo timestamp (retransmisión).",
     "sin_timestamp": "Consumo normal enviando solo `liters` (sin timestamp).",
 }
+
+
+def change_threshold_l(diameter_m: float, threshold_mm: float) -> float:
+    """Misma regla que `firmware/lib/calc.py`: max(0.1 L, área_m² · mm)."""
+    return max(MIN_THRESHOLD_L, math.pi * (diameter_m / 2) ** 2 * threshold_mm)
 
 
 def log(message: str) -> None:
@@ -86,6 +94,8 @@ class Device:
     scenario: str
     send_timestamp: bool
     rng: random.Random
+    threshold_mm: float = DEFAULT_THRESHOLD_MM
+    threshold_l: float = MIN_THRESHOLD_L
     config: dict | None = None
     version: int | None = None
     true_level: float = 0.0  # Nivel "real" ficticio del agua, en litros.
@@ -138,9 +148,10 @@ class Device:
             self.true_level = capacity * fraction
             # El último valor registrado ya no es comparable con la nueva geometría.
             self.last_sent = None
+        self.threshold_l = change_threshold_l(float(new["diameter_m"]), self.threshold_mm)
         log(
             f"Config v{new.get('version')} aplicada: {capacity:.0f} L, "
-            f"Ø {new['diameter_m']} m, h {new['height_m']} m"
+            f"Ø {new['diameter_m']} m, h {new['height_m']} m | umbral {self.threshold_l:.2f} L"
         )
         self.config = new
         self.version = new.get("version")
@@ -223,7 +234,7 @@ class Device:
             if self.config is None:
                 return
             liters = self.measure()
-            changed = self.last_sent is None or abs(liters - self.last_sent) > THRESHOLD_L
+            changed = self.last_sent is None or abs(liters - self.last_sent) > self.threshold_l
             # Solo se actualiza el último valor registrado si la API lo aceptó.
             if changed and self.post_reading(liters):
                 self.last_sent = round(liters, 2)
@@ -274,10 +285,18 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=45.0,
         help="Segundos reales sin consultar la API en el escenario `desconexion`.",
     )
+    parser.add_argument(
+        "--threshold-mm",
+        type=float,
+        default=DEFAULT_THRESHOLD_MM,
+        help="Umbral de envío en mm de agua (igual que CHANGE_THRESHOLD_MM del firmware).",
+    )
     parser.add_argument("--seed", type=int, default=None, help="Semilla para repetir la serie.")
     args = parser.parse_args(argv)
     if args.speed <= 0:
         parser.error("--speed debe ser mayor que 0")
+    if args.threshold_mm <= 0:
+        parser.error("--threshold-mm debe ser mayor que 0")
     return args
 
 
@@ -288,6 +307,7 @@ def main(argv: list[str] | None = None) -> int:
         api=args.api.rstrip("/"),
         scenario=args.scenario,
         send_timestamp=args.timestamp and args.scenario != "sin_timestamp",
+        threshold_mm=args.threshold_mm,
         rng=rng,
     )
     interval = CYCLE_SECONDS / args.speed

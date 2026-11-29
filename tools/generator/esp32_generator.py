@@ -4,7 +4,8 @@
 Módulo independiente: no importa nada del backend, del frontend ni del simulador, y solo
 usa la biblioteca estándar. Habla con la API usando el mismo contrato que el ESP32 real
 (AGENTS.md, secciones 6 y 8): `GET /api/config` y `POST /api/readings` con
-`{"liters": ..., "timestamp"?: ...}`, enviando una lectura solo si el cambio es > 0.1 L.
+`{"liters": ..., "timestamp"?: ...}`, enviando una lectura solo si el cambio supera el umbral
+de envío del firmware (AGENTS.md, sección 4.2): `max(0.1 L, área_m² · mm)`, 2 mm por defecto.
 
 Modos:
 
@@ -25,6 +26,7 @@ from __future__ import annotations
 import argparse
 import http.client
 import json
+import math
 import os
 import random
 import sys
@@ -34,7 +36,8 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 CYCLE_SECONDS = 10  # Intervalo de medición del ESP32 (no cambiar sin acuerdo).
-THRESHOLD_L = 0.1  # Umbral de cambio para enviar lectura (no cambiar sin acuerdo).
+MIN_THRESHOLD_L = 0.1  # Umbral mínimo de envío (igual que el firmware; no cambiar sin acuerdo).
+DEFAULT_THRESHOLD_MM = 2.0  # mm de altura de agua (igual que CHANGE_THRESHOLD_MM del firmware).
 NOISE_L = 0.04  # Ruido de medición ficticio, siempre menor que el umbral.
 WEB_HEADERS = {"X-Client": "web"}  # Solo para lecturas auxiliares (no cuentan como el dispositivo).
 
@@ -53,6 +56,11 @@ REFILL_BELOW = 0.30  # Rellenado automático al bajar de este porcentaje...
 REFILL_UNTIL = 0.95  # ...hasta este porcentaje.
 NIGHT_PUMP_HOUR = 3  # Bombeo nocturno si el nivel está por debajo de NIGHT_PUMP_BELOW.
 NIGHT_PUMP_BELOW = 0.70
+
+
+def change_threshold_l(diameter_m: float, threshold_mm: float) -> float:
+    """Misma regla que `firmware/lib/calc.py`: max(0.1 L, área_m² · mm)."""
+    return max(MIN_THRESHOLD_L, math.pi * (diameter_m / 2) ** 2 * threshold_mm)
 
 
 def log(message: str) -> None:
@@ -225,6 +233,7 @@ def run_history(args: argparse.Namespace) -> int:
     api = ApiClient(args.api)
     config = require_config(api)
     capacity = float(config["capacity_l"])
+    threshold_l = change_threshold_l(float(config["diameter_m"]), args.threshold_mm)
     now = datetime.now(UTC)
     until = (datetime.fromisoformat(args.until).astimezone(UTC) if args.until else now).replace(
         microsecond=0
@@ -239,7 +248,7 @@ def run_history(args: argparse.Namespace) -> int:
     total_cycles = int((until - start).total_seconds() // CYCLE_SECONDS)
     log(
         f"Historial -> {api.base_url} | {start:%Y-%m-%d %H:%M} a {until:%Y-%m-%d %H:%M} UTC | "
-        f"capacidad {capacity:.0f} L | semilla {args.seed}"
+        f"capacidad {capacity:.0f} L | umbral {threshold_l:.2f} L | semilla {args.seed}"
     )
 
     last_sent: float | None = None
@@ -257,7 +266,7 @@ def run_history(args: argparse.Namespace) -> int:
             target = min(max(args.end_liters, 0.0), capacity)
             model.level += (target - model.level) / max(remaining, 1)
         measured = model.measure()
-        if last_sent is None or abs(measured - last_sent) > THRESHOLD_L:
+        if last_sent is None or abs(measured - last_sent) > threshold_l:
             api.post_reading(measured, timestamp=moment)
             last_sent = round(measured, 2)
             sent += 1
@@ -278,6 +287,7 @@ def run_live(args: argparse.Namespace) -> int:
     rng = random.Random(args.seed)
     model: WaterModel | None = None
     version = None
+    threshold_l = MIN_THRESHOLD_L
     last_sent: float | None = None
     backoff = 0.0
     sim_clock = datetime.now().astimezone()
@@ -301,17 +311,25 @@ def run_live(args: argparse.Namespace) -> int:
                         start = capacity * 0.7
                     model = WaterModel(capacity=capacity, level=min(start, capacity), rng=rng)
                     version = config["version"]
-                    log(f"Config v{version}: {capacity:.0f} L | nivel inicial {model.level:.1f} L")
+                    threshold_l = change_threshold_l(float(config["diameter_m"]), args.threshold_mm)
+                    log(
+                        f"Config v{version}: {capacity:.0f} L | umbral {threshold_l:.2f} L | "
+                        f"nivel inicial {model.level:.1f} L"
+                    )
                 elif config["version"] != version:
                     model.rescale(float(config["capacity_l"]))
                     version = config["version"]
+                    threshold_l = change_threshold_l(float(config["diameter_m"]), args.threshold_mm)
                     last_sent = None
-                    log(f"Config v{version} aplicada: {model.capacity:.0f} L")
+                    log(
+                        f"Config v{version} aplicada: {model.capacity:.0f} L | "
+                        f"umbral {threshold_l:.2f} L"
+                    )
 
                 if model is not None:
                     model.step(sim_clock)
                     measured = model.measure()
-                    if last_sent is None or abs(measured - last_sent) > THRESHOLD_L:
+                    if last_sent is None or abs(measured - last_sent) > threshold_l:
                         reading_id = api.post_reading(measured)  # Sin timestamp: hora del servidor.
                         last_sent = round(measured, 2)
                         state = " (bomba)" if model.pumping else ""
@@ -343,6 +361,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help="URL base de la API (o variable GENERATOR_API_URL). Por defecto :8001 (agua_sim).",
     )
     parser.add_argument("--seed", type=int, default=2026, help="Semilla (repetible).")
+    parser.add_argument(
+        "--threshold-mm",
+        type=float,
+        default=DEFAULT_THRESHOLD_MM,
+        help="Umbral de envío en mm de agua (igual que CHANGE_THRESHOLD_MM del firmware).",
+    )
     modes = parser.add_subparsers(dest="mode", required=True)
 
     history = modes.add_parser("historial", help="Genera días pasados de lecturas.")
@@ -369,6 +393,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         parser.error("--days debe ser mayor que 0")
     if args.mode == "vivo" and args.speed <= 0:
         parser.error("--speed debe ser mayor que 0")
+    if args.threshold_mm <= 0:
+        parser.error("--threshold-mm debe ser mayor que 0")
     return args
 
 

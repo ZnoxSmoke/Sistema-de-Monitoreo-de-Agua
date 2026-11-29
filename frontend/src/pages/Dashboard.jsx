@@ -132,7 +132,7 @@ export default function Dashboard() {
               />
               <p className="meta">
                 Registrada {formatAgo(latest.data.created_at)}. El dispositivo solo envía
-                lecturas cuando el nivel cambia más de 0.1 L.
+                lecturas cuando el nivel cambia de forma apreciable.
               </p>
             </>
           )}

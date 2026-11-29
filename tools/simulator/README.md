@@ -18,6 +18,7 @@ SIMULATOR_API_URL=http://localhost:8000 python esp32_simulator.py --scenario lle
 | `--cycles` | Número de ciclos (0 = infinito). |
 | `--timestamp` | Envía `timestamp` (dispositivo con hora NTP). Por defecto solo envía `liters`. |
 | `--offline-seconds` | Segundos reales sin comunicación en el escenario `desconexion` (45 por defecto). |
+| `--threshold-mm` | Umbral de envío en mm de agua (2 por defecto, igual que `CHANGE_THRESHOLD_MM` del firmware). |
 | `--seed` | Semilla para repetir la misma serie. |
 
 | Escenario | Qué prueba |
@@ -36,4 +37,4 @@ Comportamiento en cada ciclo de 10 s simulados:
 
 1. Consulta `GET /api/config`. Si cambió `version`, recalcula manteniendo el porcentaje de llenado.
 2. Mide: nivel ficticio más un ruido pequeño (< 0.1 L), acotado entre 0 y la capacidad.
-3. Si `|medido − último registrado| > 0.1 L`, hace `POST /api/readings` con `{"liters": …}`. El último valor registrado solo se actualiza si la API responde `201`.
+3. Si `|medido − último registrado| > umbral`, hace `POST /api/readings` con `{"liters": …}`. El umbral es el mismo del firmware: `max(0.1 L, área_m² · mm)`, calculado con el `diameter_m` de la config. El último valor registrado solo se actualiza si la API responde `201`.

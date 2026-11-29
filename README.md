@@ -4,7 +4,8 @@ Sistema de bajo costo para medir, monitorear y mostrar el nivel de un tinaco o c
 
 - **Backend:** FastAPI + SQLAlchemy + PostgreSQL (`backend/`).
 - **Frontend:** React + Vite + react-chartjs-2 (`frontend/`).
-- **Simulador del ESP32:** `tools/simulator/` (solo datos ficticios).
+- **Firmware del ESP32:** MicroPython v1.29.0 para ESP32-WROOM-32 (`firmware/`, ver [`firmware/README.md`](firmware/README.md)).
+- **Simulador y generador del ESP32:** `tools/simulator/` y `tools/generator/` (solo datos ficticios).
 - **Contrato de la API:** [`docs/api.md`](docs/api.md).
 - **Guía para agentes y personas:** [`AGENTS.md`](AGENTS.md). Léela antes de contribuir.
 

@@ -7,7 +7,7 @@ from app.core.db import Base
 
 
 class Reading(Base):
-    """Lectura cruda enviada por el dispositivo (solo llegan cambios > 0.1 L)."""
+    """Lectura cruda enviada por el dispositivo (solo llegan cambios mayores al umbral de envío)."""
 
     __tablename__ = "readings"
     __table_args__ = (Index("ix_readings_created_at", "created_at"),)

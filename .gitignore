@@ -3,6 +3,10 @@
 .env.*
 !.env.example
 
+# Firmware: credenciales y caché que solo existen en la placa
+firmware/settings.py
+firmware/config.json
+
 # Python
 .venv/
 __pycache__/

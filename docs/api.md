@@ -58,7 +58,7 @@ Cuerpo:
 
 ## `POST /api/readings` (ESP32)
 
-Solo se envía cuando el cambio es **> 0.1 L**. Payload mínimo:
+Solo se envía cuando el cambio supera el **umbral de envío** del dispositivo: `max(0.1 L, área_m² · 2 mm)` (AGENTS.md, sección 4.2; Ø 1.1 m → 1.9 L). La API no depende del umbral: acepta cualquier lectura válida. Payload mínimo:
 
 ```json
 {"liters": 512.37}

@@ -1,6 +1,6 @@
 # Generador de datos ficticios del ESP32
 
-Módulo independiente para que los desarrolladores **generen datos de entrada como si vinieran del ESP32** y los vean en la aplicación web. No importa nada del backend, del frontend ni del simulador, y solo usa la biblioteca estándar de Python. Habla con la API usando el mismo contrato que el hardware (AGENTS.md, secciones 6 y 8): `GET /api/config` y `POST /api/readings` con `{"liters", "timestamp"?}`, y solo envía una lectura si el cambio es > 0.1 L.
+Módulo independiente para que los desarrolladores **generen datos de entrada como si vinieran del ESP32** y los vean en la aplicación web. No importa nada del backend, del frontend ni del simulador, y solo usa la biblioteca estándar de Python. Habla con la API usando el mismo contrato que el hardware (AGENTS.md, secciones 6 y 8): `GET /api/config` y `POST /api/readings` con `{"liters", "timestamp"?}`, y solo envía una lectura si el cambio supera el umbral de envío del firmware: `max(0.1 L, área_m² · mm)`, con 2 mm por defecto (AGENTS.md §4.2).
 
 Diferencia con `tools/simulator/`: el simulador recorre **escenarios de prueba** (caída de la API, duplicados, límites…). El generador produce **datos realistas para visualizar**: días de historial y una fuente continua en vivo.
 
@@ -41,6 +41,7 @@ python esp32_generator.py --api http://localhost:8001 vivo
 |---|---|---|
 | `--api` | ambos | URL base (por defecto `$GENERATOR_API_URL` o `http://localhost:8001`). |
 | `--seed` | ambos | Semilla (por defecto 2026). |
+| `--threshold-mm` | ambos | Umbral de envío en mm de agua (2, igual que el firmware). |
 | `--days` | historial | Días hacia atrás (12). |
 | `--until` | historial | Fin del historial en ISO 8601 (por defecto, ahora; no puede ser futuro). |
 | `--start-percent` | historial | Nivel inicial en % (85). |
