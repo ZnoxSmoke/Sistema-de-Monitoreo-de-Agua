@@ -31,10 +31,10 @@ WDT_TIMEOUT_MS = 60000  # Mayor que el peor caso de un ciclo (HTTP + NTP + medic
 
 # Valores por defecto de settings.py (None = obligatorio).
 DEFAULT_SETTINGS = {
-    "WIFI_SSID": None,
-    "WIFI_PASSWORD": "",
-    "API_URL": None,
-    "OFFSET_SENSOR_M": None,
+    "WIFI_SSID": "INFINITUM5449",
+    "WIFI_PASSWORD": "5mgjkj5Xku",
+    "API_URL": "192.168.1.80:8000",
+    "OFFSET_SENSOR_M": 0.05,
     "TRIG_PIN": 5,
     "ECHO_PIN": 18,
     "CHANGE_THRESHOLD_MM": 2.0,

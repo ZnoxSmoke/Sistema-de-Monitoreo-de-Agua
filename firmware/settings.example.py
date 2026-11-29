@@ -4,12 +4,12 @@
 # `settings.py` contiene credenciales: NO se sube al repositorio (está en .gitignore).
 
 # --- Red ---
-WIFI_SSID = "mi-red-wifi"
-WIFI_PASSWORD = "cambiar"
+WIFI_SSID = "Extender_CE1465"
+WIFI_PASSWORD = "LibroCasa2026"
 
 # URL base de la API. Usa la IP de la máquina del backend (evita depender del DNS).
 # Lo único que cambia entre la API de pruebas (agua_sim) y la real (agua_dev).
-API_URL = "http://192.168.1.10:8000"
+API_URL = "http://127.0.0.1:8000"
 HTTP_TIMEOUT_S = 5
 
 # --- Instalación física ---
