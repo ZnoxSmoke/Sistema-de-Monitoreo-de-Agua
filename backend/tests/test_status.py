@@ -36,5 +36,5 @@ def test_web_client_does_not_mark_device_online(client: TestClient, configured: 
 
 
 def test_reading_post_also_marks_online(client: TestClient, configured: dict) -> None:
-    client.post("/api/readings", json={"liters": 100})
+    client.post("/api/readings", json={"liters": 1})
     assert client.get("/api/status").json()["online"] is True

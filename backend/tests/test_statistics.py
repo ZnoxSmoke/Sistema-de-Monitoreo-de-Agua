@@ -59,10 +59,10 @@ def test_zero_duration_falls_back_to_simple_mean() -> None:
 def test_stats_endpoint(client: TestClient, clock: FakeClock, configured: dict) -> None:
     base = clock.now
     client.post(
-        "/api/readings", json={"liters": 100, "timestamp": (base - timedelta(hours=4)).isoformat()}
+        "/api/readings", json={"liters": 1, "timestamp": (base - timedelta(hours=4)).isoformat()}
     )
     client.post(
-        "/api/readings", json={"liters": 200, "timestamp": (base - timedelta(hours=3)).isoformat()}
+        "/api/readings", json={"liters": 2, "timestamp": (base - timedelta(hours=3)).isoformat()}
     )
 
     body = client.get("/api/stats").json()
@@ -70,7 +70,7 @@ def test_stats_endpoint(client: TestClient, clock: FakeClock, configured: dict) 
     # la primera lectura empieza a contar desde su propio momento.
     assert body["period_start"].startswith("2026-01-10T00:00:00")
     assert body["scheduled_end"].startswith("2026-01-13T00:00:00")
-    assert body["avg"] == pytest.approx(175.0)
+    assert body["avg"] == pytest.approx(1.75)
     assert body["samples"] == 2
 
 

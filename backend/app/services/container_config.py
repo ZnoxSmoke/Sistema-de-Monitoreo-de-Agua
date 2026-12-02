@@ -26,8 +26,8 @@ def cylinder_volume_l(diameter_m: float, height_m: float) -> float:
 def volume_warning(capacity_l: float, computed_l: float) -> str | None:
     if abs(computed_l - capacity_l) / capacity_l > VOLUME_WARNING_RATIO:
         return (
-            f"El volumen calculado con el diámetro y la altura ({computed_l:.0f} L) "
-            f"difiere más de un 10 % de la capacidad declarada ({capacity_l:.0f} L)."
+            f"El volumen calculado con el diámetro y la altura ({computed_l:.2f} L) "
+            f"difiere más de un 10 % de la capacidad declarada ({capacity_l:.2f} L)."
         )
     return None
 

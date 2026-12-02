@@ -1,13 +1,11 @@
 from fastapi import APIRouter
 
-from app.api.deps import AppSettings
-from app.schemas.config import LimitsOut
+from app.schemas.config import CAPACITY_MAX_L, CAPACITY_MIN_L, LimitsOut
 
 router = APIRouter(prefix="/api/limits", tags=["config"])
 
 
 @router.get("", response_model=LimitsOut)
-def read_limits(settings: AppSettings) -> LimitsOut:
-    """Rango de capacidad del perfil activo (`real` 450–2500 L o `banco` 0.5–6 L)."""
-    low, high = settings.capacity_limits
-    return LimitsOut(profile=settings.capacity_profile, capacity_min_l=low, capacity_max_l=high)
+def read_limits() -> LimitsOut:
+    """Rango de capacidad aceptado por el setup (estándar del proyecto: 0.5–6 L)."""
+    return LimitsOut(capacity_min_l=CAPACITY_MIN_L, capacity_max_l=CAPACITY_MAX_L)
