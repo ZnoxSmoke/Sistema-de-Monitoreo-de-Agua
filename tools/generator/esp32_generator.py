@@ -272,6 +272,15 @@ def run_history(args: argparse.Namespace) -> int:
             model.level += (target - model.level) / max(remaining, 1)
         measured = model.measure(threshold_l)
         if last_sent is None or abs(measured - last_sent) > threshold_l:
+            send = True
+        else:
+            # Forzar envío en los extremos (0 % y 100 %) aunque el cambio no supere
+            # el umbral de envío (AGENTS.md, sección 4.2), solo si difiere del último.
+            cap = float(config["capacity_l"])
+            send = (measured <= 0.0 or measured >= cap) and (
+                last_sent is None or measured != last_sent
+            )
+        if send:
             api.post_reading(measured, timestamp=moment)
             last_sent = round(measured, 2)
             sent += 1
@@ -339,6 +348,15 @@ def run_live(args: argparse.Namespace) -> int:
                     model.step(sim_clock)
                     measured = model.measure(threshold_l)
                     if last_sent is None or abs(measured - last_sent) > threshold_l:
+                        send = True
+                    else:
+                        # Forzar envío en los extremos (0 % y 100 %) aunque el cambio no supere
+                        # el umbral de envío (AGENTS.md, sección 4.2), solo si difiere del último.
+                        cap = model.capacity
+                        send = (measured <= 0.0 or measured >= cap) and (
+                            last_sent is None or measured != last_sent
+                        )
+                    if send:
                         reading_id = api.post_reading(measured)  # Sin timestamp: hora del servidor.
                         last_sent = round(measured, 2)
                         state = " (bomba)" if model.pumping else ""

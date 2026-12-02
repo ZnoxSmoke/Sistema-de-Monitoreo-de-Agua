@@ -194,7 +194,13 @@ class Device:
         if not (online and self.api_has_config):
             return
         if not calc.should_send(liters, self.last_sent, self.threshold_l):
-            return
+            # Forzar envío en los extremos (0 % y 100 %) aunque el cambio no supere
+            # el umbral de envío (AGENTS.md, sección 4.2). Solo si el valor difiere
+            # del último enviado, para no repetir el mismo límite cada ciclo.
+            if not calc.at_limit(liters, self.config["capacity_l"]):
+                return
+            if self.last_sent is not None and liters == self.last_sent:
+                return
         try:
             status = self.api.post_reading(liters, self.clock.iso_utc())
         except NetworkError as error:

@@ -49,7 +49,7 @@ Cuerpo:
 
 | Campo | Regla |
 |---|---|
-| `capacity_l` | Rango del perfil activo: **450 ≤ x ≤ 2500** (`real`, por defecto) o **0.5 ≤ x ≤ 6** (`banco`, recipientes de prueba). Fuera de rango → `422` "La capacidad debe estar entre X y Y L". |
+| `capacity_l` | Rango del perfil activo: **0.5 ≤ x ≤ 6**. Fuera de rango → `422` "La capacidad debe estar entre X y Y L". |
 | `diameter_m`, `height_m` | > 0 |
 | `raw_retention_days` | 3, 5 o 7 |
 | `history_retention_weeks` | 1, 2, 3 o 4, y `semanas · 7 > raw_retention_days` |
@@ -58,7 +58,7 @@ Cuerpo:
 
 ## `POST /api/readings` (ESP32)
 
-Solo se envía cuando el cambio supera el **umbral de envío** del dispositivo: `max(min(0.1 L, 0.1 % capacidad), área_m² · 2 mm)` (AGENTS.md, sección 4.2; Ø 1.1 m → 1.9 L; recipiente de 6 L Ø 0.2 m → 0.063 L). El firmware envía `liters` con hasta 3 decimales. La API no depende del umbral: acepta cualquier lectura válida. Payload mínimo:
+Solo se envía cuando el cambio supera el **umbral de envío** del dispositivo: `max(min(0.1 L, 0.1 % capacidad), área_m² · 2 mm)` (AGENTS.md, sección 4.2; Ø 1.1 m → 1.9 L; recipiente de 6 L Ø 0.2 m → 0.063 L). **Excepción:** cuando el contenedor está vacío (0 L) o lleno (capacidad declarada), se envía aunque el cambio no supere el umbral, solo si el valor difiere del último registrado (para no repetir el mismo límite cada ciclo). El firmware envía `liters` con hasta 3 decimales. La API no depende del umbral: acepta cualquier lectura válida. Payload mínimo:
 
 ```json
 {"liters": 512.37}
@@ -137,10 +137,10 @@ Lista de periodos archivados (una barra del histograma cada uno), en orden crono
 Rango de capacidad que acepta esta instancia (lo usa el setup para validar en el cliente):
 
 ```json
-{"profile": "real", "capacity_min_l": 450.0, "capacity_max_l": 2500.0}
+{"profile": "banco", "capacity_min_l": 0.5, "capacity_max_l": 6.0}
 ```
 
-Con `CAPACITY_PROFILE=banco` (instancia del banco de pruebas, base `agua_banco`): `{"profile": "banco", "capacity_min_l": 0.5, "capacity_max_l": 6.0}`. El dispositivo no usa este endpoint.
+El dispositivo no usa este endpoint.
 
 ## `GET /api/status` (frontend)
 

@@ -239,8 +239,17 @@ class Device:
                 return
             liters = self.measure()
             changed = self.last_sent is None or abs(liters - self.last_sent) > self.threshold_l
+            if not changed:
+                # Forzar envío en los extremos (0 % y 100 %) aunque el cambio no supere
+                # el umbral de envío (AGENTS.md, sección 4.2), solo si difiere del último.
+                cap = self.capacity
+                at_limit = liters <= 0.0 or liters >= cap
+                if not at_limit:
+                    return
+                if self.last_sent is not None and liters == self.last_sent:
+                    return
             # Solo se actualiza el último valor registrado si la API lo aceptó.
-            if changed and self.post_reading(liters):
+            if self.post_reading(liters):
                 self.last_sent = round(liters, 2)
         except NetworkError as error:
             self.network_failed(error)

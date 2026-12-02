@@ -77,6 +77,14 @@ def should_send(liters, last_sent, threshold_l):
     return last_sent is None or abs(liters - last_sent) > threshold_l
 
 
+def at_limit(liters, capacity_l):
+    """Devuelve True si la lectura está en un extremo que debe forzarse: vacío (0 %) o lleno (100 %).
+
+    Se usa para enviar aunque el cambio no supere el umbral de envío (AGENTS.md, sección 4.2).
+    """
+    return liters <= 0.0 or liters >= capacity_l
+
+
 def parse_config(data):
     """Valida la config recibida de la API (o leída de flash).
 
