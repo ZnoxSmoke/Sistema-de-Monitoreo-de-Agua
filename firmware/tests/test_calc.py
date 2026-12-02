@@ -109,6 +109,32 @@ class ThresholdTests(unittest.TestCase):
         self.assertTrue(calc.should_send(498.0, 500.0, 1.9))  # También al bajar
 
 
+class LimitTests(unittest.TestCase):
+    """Pruebas de at_limit(): forzar envío en 0 % y 100 % aunque no supere el umbral."""
+
+    def test_full_tank_is_at_limit(self):
+        self.assertTrue(calc.at_limit(1000.0, 1000.0))
+
+    def test_above_capacity_is_at_limit(self):
+        # liters_remaining ya clampea, pero at_limit también lo cubre por si acaso.
+        self.assertTrue(calc.at_limit(1001.0, 1000.0))
+
+    def test_below_full_is_not_at_limit(self):
+        self.assertFalse(calc.at_limit(999.9, 1000.0))
+
+    def test_empty_tank_is_at_limit(self):
+        self.assertTrue(calc.at_limit(0.0, 1000.0))
+
+    def test_above_empty_is_not_at_limit(self):
+        self.assertFalse(calc.at_limit(0.01, 1000.0))
+
+    def test_small_container_full_is_at_limit(self):
+        self.assertTrue(calc.at_limit(6.0, 6.0))
+
+    def test_small_container_empty_is_at_limit(self):
+        self.assertTrue(calc.at_limit(0.0, 0.5))
+
+
 class ParseConfigTests(unittest.TestCase):
     API_RESPONSE = {
         "capacity_l": 1000.0,
