@@ -30,6 +30,6 @@ def update_config(data: ConfigIn, db: DbSession, now: Now) -> ConfigSaved:
     computed = cylinder_volume_l(config.diameter_m, config.height_m)
     return ConfigSaved(
         **ConfigOut.model_validate(config).model_dump(),
-        computed_volume_l=round(computed, 1),
+        computed_volume_l=round(computed, 3),
         warning=volume_warning(config.capacity_l, computed),
     )

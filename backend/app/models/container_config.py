@@ -12,9 +12,8 @@ class ContainerConfig(Base):
     __tablename__ = "container_config"
     __table_args__ = (
         CheckConstraint("id = 1", name="container_config_single_row"),
-        # Cubre ambos perfiles (banco 0.5–6 L y real 450–2500 L); el rango exacto del
-        # perfil activo lo valida la API (schemas/config.py).
-        CheckConstraint("capacity_l BETWEEN 0.5 AND 2500", name="capacity_range"),
+        # Estándar único del proyecto: recipientes de 0.5 a 6 L (migración 0003).
+        CheckConstraint("capacity_l BETWEEN 0.5 AND 6", name="capacity_range"),
         CheckConstraint("diameter_m > 0", name="diameter_positive"),
         CheckConstraint("height_m > 0", name="height_positive"),
         CheckConstraint("raw_retention_days IN (3, 5, 7)", name="raw_retention_options"),

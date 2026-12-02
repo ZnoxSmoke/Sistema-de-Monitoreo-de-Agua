@@ -3,8 +3,9 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.core.config import get_settings
-
+# Estándar único del proyecto: recipientes de 0.5 a 6 L (AGENTS.md, sección 4.1).
+CAPACITY_MIN_L = 0.5
+CAPACITY_MAX_L = 6.0
 RawRetentionDays = Literal[3, 5, 7]
 HistoryRetentionWeeks = Literal[1, 2, 3, 4]
 
@@ -14,7 +15,7 @@ class ConfigIn(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    capacity_l: float = Field(gt=0, allow_inf_nan=False)
+    capacity_l: float = Field(allow_inf_nan=False)
     diameter_m: float = Field(gt=0, allow_inf_nan=False)
     height_m: float = Field(gt=0, allow_inf_nan=False)
     raw_retention_days: RawRetentionDays
@@ -22,11 +23,12 @@ class ConfigIn(BaseModel):
 
     @field_validator("capacity_l")
     @classmethod
-    def capacity_in_profile_range(cls, value: float) -> float:
-        """Rango del perfil activo: `real` 450–2500 L (por defecto) o `banco` 0.5–6 L."""
-        low, high = get_settings().capacity_limits
-        if not low <= value <= high:
-            raise ValueError(f"La capacidad debe estar entre {low:g} y {high:g} L")
+    def capacity_in_range(cls, value: float) -> float:
+        """Capacidad entre 0.5 y 6 L, con un mensaje claro para el setup."""
+        if not CAPACITY_MIN_L <= value <= CAPACITY_MAX_L:
+            raise ValueError(
+                f"La capacidad debe estar entre {CAPACITY_MIN_L:g} y {CAPACITY_MAX_L:g} L"
+            )
         return value
 
     @model_validator(mode="after")
@@ -51,9 +53,8 @@ class ConfigOut(BaseModel):
 
 
 class LimitsOut(BaseModel):
-    """Límites de validación del perfil activo (los usa el setup del frontend)."""
+    """Rango de capacidad aceptado (lo usa el setup del frontend)."""
 
-    profile: str
     capacity_min_l: float
     capacity_max_l: float
 

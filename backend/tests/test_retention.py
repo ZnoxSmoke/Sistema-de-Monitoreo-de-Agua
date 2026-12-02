@@ -21,9 +21,9 @@ def day(n: float) -> datetime:
 
 def configure(db: Session, raw_days: int = 3, weeks: int = 2) -> None:
     data = ConfigIn(
-        capacity_l=1000,
-        diameter_m=1.1,
-        height_m=1.05,
+        capacity_l=6,
+        diameter_m=0.2,
+        height_m=0.19,
         raw_retention_days=raw_days,
         history_retention_weeks=weeks,
     )
@@ -45,10 +45,10 @@ def count_readings(db: Session) -> int:
 
 @pytest.fixture
 def series(db: Session) -> None:
-    """Una lectura por día durante 7 días: 900, 800, ..., 300 L."""
+    """Una lectura por día durante 7 días: 4.5, 4.0, ..., 1.5 L."""
     configure(db)
     for i in range(7):
-        add(db, day(i), 900 - 100 * i)
+        add(db, day(i), 4.5 - 0.5 * i)
 
 
 def test_aggregates_closed_periods_and_deletes_raw(db: Session, series: None) -> None:
@@ -57,13 +57,13 @@ def test_aggregates_closed_periods_and_deletes_raw(db: Session, series: None) ->
     assert result.periods_created == 2  # [d0, d3) y [d3, d6); [d6, d9) sigue vigente
     periods = history(db)
     assert [p.period_start for p in periods] == [day(0), day(3)]
-    assert periods[0].avg == pytest.approx(800)  # 900, 800, 700 un día cada uno
-    assert (periods[0].max, periods[0].min, periods[0].samples) == (900, 700, 3)
-    assert periods[1].avg == pytest.approx(500)
+    assert periods[0].avg == pytest.approx(4.0)  # 4.5, 4.0, 3.5 un día cada uno
+    assert (periods[0].max, periods[0].min, periods[0].samples) == (4.5, 3.5, 3)
+    assert periods[1].avg == pytest.approx(2.5)
 
-    # Quedan la lectura vigente al cierre (d5 = 400 L) y la del periodo actual (d6).
+    # Quedan la lectura vigente al cierre (d5 = 2.0 L) y la del periodo actual (d6).
     remaining = db.scalars(select(Reading.liters).order_by(Reading.created_at)).all()
-    assert remaining == [400, 300]
+    assert remaining == [2.0, 1.5]
 
 
 def test_is_idempotent(db: Session, series: None) -> None:
@@ -96,12 +96,12 @@ def test_failure_midway_loses_nothing(
 
 def test_stable_level_without_new_readings(db: Session) -> None:
     configure(db)
-    add(db, day(0) + timedelta(hours=6), 750)
+    add(db, day(0) + timedelta(hours=6), 3.75)
 
     result = run_retention(db, now=day(6))
     periods = history(db)
     assert result.periods_created == 2
-    assert periods[1].avg == 750 and periods[1].samples == 0
+    assert periods[1].avg == 3.75 and periods[1].samples == 0
     assert count_readings(db) == 1  # se conserva el valor vigente
 
 
@@ -118,7 +118,7 @@ def test_old_history_is_deleted(db: Session, series: None) -> None:
 
 
 def test_without_config_does_nothing(db: Session) -> None:
-    add(db, day(0), 500)
+    add(db, day(0), 2.5)
     assert run_retention(db, now=day(30)).periods_created == 0
     assert count_readings(db) == 1
 

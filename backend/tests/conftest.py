@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from alembic import command
@@ -32,9 +32,9 @@ def _use_test_database() -> str:
 TEST_DATABASE_URL = _use_test_database()
 BASE_NOW = datetime(2026, 1, 10, 12, 0, tzinfo=UTC)
 VALID_CONFIG = {
-    "capacity_l": 1000,
-    "diameter_m": 1.1,
-    "height_m": 1.05,
+    "capacity_l": 6,
+    "diameter_m": 0.2,
+    "height_m": 0.19,
     "raw_retention_days": 3,
     "history_retention_weeks": 2,
 }
@@ -53,10 +53,18 @@ class FakeClock:
 
 @pytest.fixture(scope="session", autouse=True)
 def migrated_database() -> None:
-    """Aplica las migraciones desde cero: verifica que funcionan en una base limpia."""
+    """Aplica las migraciones desde cero: verifica que funcionan en una base limpia.
+
+    Se recrea el esquema de la base de PRUEBAS en lugar de hacer `downgrade`, porque bajar
+    migraciones con datos de una ejecución anterior puede violar CHECK antiguos.
+    """
+    engine = create_engine(TEST_DATABASE_URL)
+    with engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+    engine.dispose()
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.set_main_option("sqlalchemy.url", TEST_DATABASE_URL)
-    command.downgrade(config, "base")
     command.upgrade(config, "head")
 
 
