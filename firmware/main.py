@@ -14,7 +14,7 @@ import config_store
 import machine
 from api_client import ApiClient, NetworkError
 from clock import Clock
-from filters import Ema, median
+from filters import Ema, median, reject_spikes
 from hcsr04 import HCSR04
 from wifi import Wifi
 
@@ -38,6 +38,7 @@ DEFAULT_SETTINGS = {
     "TRIG_PIN": 5,
     "ECHO_PIN": 18,
     "CHANGE_THRESHOLD_MM": 2.0,
+    "SPIKE_REJECT_PCT": 0.05,
     "NTP_HOST": "pool.ntp.org",
     "HTTP_TIMEOUT_S": 5,
     "WATCHDOG": False,
@@ -68,6 +69,9 @@ def load_settings():
     if values["CHANGE_THRESHOLD_MM"] <= 0 or values["OFFSET_SENSOR_M"] < 0:
         log("[error] CHANGE_THRESHOLD_MM debe ser > 0 y OFFSET_SENSOR_M ≥ 0")
         return None
+    if not 0 < values["SPIKE_REJECT_PCT"] <= 1:
+        log("[error] SPIKE_REJECT_PCT debe estar en (0, 1]")
+        return None
     return values
 
 
@@ -83,6 +87,8 @@ class Device:
         self.threshold_l = None
         self.api_has_config = False  # La API confirmó que existe config (200).
         self.last_sent = None  # Último valor aceptado por la API (201).
+        self.last_measured = None  # Última medición válida (suavizada), aunque no se haya enviado.
+        self.delta_accumulated = 0.0  # Cambio acumulado desde el último envío.
         self.backoff_ms = 0
         self.retry_at = None
         self._warned_no_config = False
@@ -155,9 +161,13 @@ class Device:
         distances = self.sensor.sample_distances_m(SAMPLES_PER_CYCLE, SAMPLE_INTERVAL_MS)
         if not distances:
             return None
-        distance = median(distances)
+        # Rechazar picos (ecos falsos/rebotes) antes de la mediana.
+        valid = reject_spikes(distances, max_deviation_pct=self.s["SPIKE_REJECT_PCT"])
+        if valid is None:
+            return None
+        distance = median(valid)
         liters = calc.liters_remaining(distance, self.config, self.s["OFFSET_SENSOR_M"])
-        return self.ema.update(liters), distance, len(distances)
+        return self.ema.update(liters), distance, len(valid)
 
     # ------------------------------------------------------------- ciclo
     def cycle(self):
@@ -193,14 +203,32 @@ class Device:
 
         if not (online and self.api_has_config):
             return
-        if not calc.should_send(liters, self.last_sent, self.threshold_l):
-            # Forzar envío en los extremos (0 % y 100 %) aunque el cambio no supere
-            # el umbral de envío (AGENTS.md, sección 4.2). Solo si el valor difiere
-            # del último enviado, para no repetir el mismo límite cada ciclo.
-            if not calc.at_limit(liters, self.config["capacity_l"]):
-                return
-            if self.last_sent is not None and liters == self.last_sent:
-                return
+
+        # Acumular el cambio absoluto desde la última medición válida.
+        # Esto permite detectar fugas lentas (varios ciclos con cambios pequeños)
+        # sin enviar en cada ciclo, respetando el umbral de envío (sección 4.2).
+        if self.last_measured is not None:
+            self.delta_accumulated += abs(liters - self.last_measured)
+        self.last_measured = liters
+
+        # Decidir si enviar.
+        should_send = False
+        if self.last_sent is None:
+            # Primera medición: establecer la línea base.
+            should_send = True
+        elif self.delta_accumulated >= self.threshold_l:
+            # El cambio acumulado supera el umbral: enviar y resetear el acumulado.
+            should_send = True
+            self.delta_accumulated = 0.0
+        elif calc.at_limit(liters, self.config["capacity_l"]):
+            # Extremo (0 % o 100 %): enviar aunque no supere el umbral,
+            # solo si el valor difiere del último enviado.
+            if self.last_sent is None or liters != self.last_sent:
+                should_send = True
+
+        if not should_send:
+            return
+
         try:
             status = self.api.post_reading(liters, self.clock.iso_utc())
         except NetworkError as error:
@@ -208,6 +236,7 @@ class Device:
             return
         if status == 201:
             self.last_sent = round(liters, 3)
+            self.delta_accumulated = 0.0
             log(f"[envío] {self.last_sent:.3f} L -> 201")
         else:
             log("[envío] lectura rechazada:", status)

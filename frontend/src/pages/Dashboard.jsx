@@ -25,7 +25,12 @@ export default function Dashboard() {
   const range = RANGES.find((r) => r.key === rangeKey)
 
   const config = usePolling((signal) => api.getConfig({ signal }), SLOW_POLL_MS)
-  const latest = usePolling((signal) => api.getLatestReading({ signal }))
+  const latest = usePolling(
+    (signal) => api.getLatestReading({ signal }),
+    POLL_INTERVAL_MS,
+    'latest',
+    { adaptive: true },
+  )
   const status = usePolling((signal) => api.getStatus({ signal }))
   const stats = usePolling((signal) => api.getStats({ signal }))
   const history = usePolling((signal) => api.getHistory({ signal }), SLOW_POLL_MS)
