@@ -42,7 +42,7 @@ describe('cliente de la API', () => {
   })
 
   it('expone el detalle de errores 422', async () => {
-    const detail = [{ loc: ['body', 'capacity_l'], msg: 'Input should be >= 450' }]
+    const detail = [{ loc: ['body', 'capacity_l'], msg: 'La capacidad debe estar entre 0.1 y 2 L' }]
     server.use(http.put('/api/config', () => HttpResponse.json({ detail }, { status: 422 })))
     const error = await api.saveConfig({}).catch((e) => e)
     expect(error).toBeInstanceOf(ApiError)

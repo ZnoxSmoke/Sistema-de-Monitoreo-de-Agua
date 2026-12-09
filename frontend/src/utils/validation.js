@@ -1,13 +1,13 @@
 // Validación del formulario de setup (la API valida lo mismo con Pydantic).
 
-// Límites del perfil `real` (tinaco). Se usan mientras llega `GET /api/limits` o si falla;
-// la API siempre valida con el perfil activo (`real` o `banco`, recipientes de 0.5–6 L).
-export const REAL_LIMITS = { profile: 'real', capacity_min_l: 450, capacity_max_l: 2500 }
+// Límites del perfil estándar (recipientes pequeños). Se usan mientras llega
+// `GET /api/limits` o si falla; la API valida con el perfil activo (0.1–2 L).
+export const REAL_LIMITS = { profile: 'banco', capacity_min_l: 0.1, capacity_max_l: 2 }
 export const VOLUME_WARNING_RATIO = 0.1
 
 const formatLimit = (value) => value.toLocaleString('es-MX')
 
-/** Texto del rango de capacidad, p. ej. "Entre 450 y 2,500 L". */
+/** Texto del rango de capacidad, p. ej. "Entre 0.1 y 2 L". */
 export const capacityRangeText = (limits = REAL_LIMITS) =>
   `Entre ${formatLimit(limits.capacity_min_l)} y ${formatLimit(limits.capacity_max_l)} L`
 

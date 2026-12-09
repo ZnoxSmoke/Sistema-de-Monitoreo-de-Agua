@@ -58,19 +58,19 @@ describe('dashboard', () => {
     expect(await screen.findByText('Dispositivo desconectado')).toBeInTheDocument()
     expect(screen.getByText(/no se comunica con la API/)).toBeInTheDocument()
     // Los últimos datos se siguen mostrando.
-    expect(await screen.findByTestId('tank-percent')).toHaveTextContent('72.5 %')
+    expect(await screen.findByTestId('tank-percent')).toHaveTextContent('82.3 %')
   })
 
   it('muestra nivel, estadísticas y gráficas con datos ficticios', async () => {
     renderAt('/')
-    expect(await screen.findByTestId('tank-percent')).toHaveTextContent('72.5 %')
-    expect(screen.getByRole('img', { name: 'Contenedor al 72.5 %' })).toBeInTheDocument()
+    expect(await screen.findByTestId('tank-percent')).toHaveTextContent('82.3 %')
+    expect(screen.getByRole('img', { name: 'Contenedor al 82.3 %' })).toBeInTheDocument()
     expect(screen.getByText('Nivel adecuado')).toBeInTheDocument()
     expect(await screen.findByText('Dispositivo conectado')).toBeInTheDocument()
 
     const table = await screen.findByRole('table')
-    expect(within(table).getByRole('row', { name: /Promedio/ })).toHaveTextContent('745.2 L')
-    expect(within(table).getByRole('row', { name: /Máximo/ })).toHaveTextContent('760 L')
+    expect(within(table).getByRole('row', { name: /Promedio/ })).toHaveTextContent('1.29 L')
+    expect(within(table).getByRole('row', { name: /Máximo/ })).toHaveTextContent('1.35 L')
 
     const line = chartData(await screen.findByTestId('chart-line'))
     expect(line.datasets[0].stepped).toBe('before')

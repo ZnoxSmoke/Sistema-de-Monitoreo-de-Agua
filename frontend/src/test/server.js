@@ -6,7 +6,7 @@ import {
   configFixture,
   historyFixture,
   latestFixture,
-  limitsReal,
+  limitsStandard,
   readingsFixture,
   statsFixture,
   statusOnline,
@@ -14,14 +14,14 @@ import {
 
 export const handlers = [
   http.get('/api/config', () => HttpResponse.json(configFixture)),
-  http.get('/api/limits', () => HttpResponse.json(limitsReal)),
+  http.get('/api/limits', () => HttpResponse.json(limitsStandard)),
   http.put('/api/config', async ({ request }) => {
     const body = await request.json()
     return HttpResponse.json({
       ...body,
       version: configFixture.version + 1,
       updated_at: '2026-01-10T12:00:00Z',
-      computed_volume_l: 997.8,
+      computed_volume_l: 5.97,
       warning: null,
     })
   }),

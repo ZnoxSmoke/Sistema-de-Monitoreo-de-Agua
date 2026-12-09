@@ -1,7 +1,7 @@
-"""capacidad: el CHECK cubre el perfil banco de pruebas (0.5–6 L)
+"""capacidad: el CHECK cubre el perfil banco de pruebas (0.1–2 L)
 
-El rango del perfil activo lo valida la API (`real` 450–2500 L por defecto, `banco`
-0.5–6 L). La base solo garantiza que la capacidad esté entre 0.5 y 2500 L.
+El rango del perfil activo lo valida la API (`banco` 0.1–2 L). La base solo garantiza
+que la capacidad esté entre 0.5 y 2500 L.
 
 Revision ID: 0002_capacidad_banco
 Revises: 402f5c2e020e

@@ -26,6 +26,11 @@ ECHO_PIN = 18
 # Umbral de envío en mm de altura de agua: umbral_L = max(0.1, área_m² · mm).
 CHANGE_THRESHOLD_MM = 2.0
 
+# Rechazo de picos del HC-SR04: se descarta cualquier eco que se desvíe más
+# de SPIKE_REJECT_PCT (fracción, ej. 0.05 = 5 %) de la mediana preliminar.
+# Usar un porcentaje hace el filtro adaptativo al tamaño del contenedor.
+SPIKE_REJECT_PCT = 0.05
+
 # --- Hora ---
 NTP_HOST = "pool.ntp.org"
 

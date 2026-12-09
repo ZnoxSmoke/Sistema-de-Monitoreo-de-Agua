@@ -1,8 +1,8 @@
-"""capacidad: estándar único de 0.5 a 6 L
+"""capacidad: estándar único de 0.1 a 2 L
 
-Se elimina el perfil `real` (450–2500 L): el proyecto trabaja solo con recipientes de
-0.5 a 6 L. Si existe una configuración fuera de ese rango, la migración falla y no
-cambia nada: corrige o elimina esa configuración desde el setup antes de migrar.
+El proyecto trabaja solo con recipientes pequeños de 0.1 a 2 L. Si existe una
+configuración fuera de ese rango, la migración falla y no cambia nada: corrige o
+elimina esa configuración desde el setup antes de migrar.
 
 Revision ID: 0003_capacidad_estandar
 Revises: 0002_capacidad_banco
@@ -22,7 +22,7 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.drop_constraint("capacity_range", "container_config", type_="check")
-    op.create_check_constraint("capacity_range", "container_config", "capacity_l BETWEEN 0.5 AND 6")
+    op.create_check_constraint("capacity_range", "container_config", "capacity_l BETWEEN 0.1 AND 2")
 
 
 def downgrade() -> None:

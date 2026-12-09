@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 
-import { configFixture, limitsBench } from '../test/fixtures.js'
+import { configFixture, limitsStandard } from '../test/fixtures.js'
 import { renderAt } from '../test/render.jsx'
 import { notFound, server } from '../test/server.js'
 
-async function fillForm(user, { capacity = '1000', diameter = '1.1', height = '1.05' } = {}) {
+async function fillForm(user, { capacity = '1.5', diameter = '0.2', height = '0.19' } = {}) {
   const capacityInput = await screen.findByLabelText('Capacidad (litros)')
   await user.clear(capacityInput)
   await user.type(capacityInput, capacity)
@@ -27,8 +27,8 @@ describe('pantalla de setup', () => {
   })
 
   it.each([
-    ['449', /entre 450 y 2,500 L/i],
-    ['2501', /entre 450 y 2,500 L/i],
+    ['0.09', /entre 0.1 y 2 L/i],
+    ['2.01', /entre 0.1 y 2 L/i],
   ])('rechaza la capacidad %s L sin llamar a la API', async (capacity, message) => {
     let called = false
     server.use(
@@ -69,16 +69,16 @@ describe('pantalla de setup', () => {
     )
     const user = userEvent.setup()
     renderAt('/setup')
-    await fillForm(user, { capacity: '450' })
+    await fillForm(user, { capacity: '1.5' })
     await user.selectOptions(screen.getByLabelText('Archivar datos crudos cada'), '5')
     await user.selectOptions(screen.getByLabelText('Conservar históricos durante'), '4')
     await submit(user)
 
     expect(await screen.findByText(/Configuración guardada \(versión 1\)/)).toBeInTheDocument()
     expect(body).toEqual({
-      capacity_l: 450,
-      diameter_m: 1.1,
-      height_m: 1.05,
+      capacity_l: 1.5,
+      diameter_m: 0.2,
+      height_m: 0.19,
       raw_retention_days: 5,
       history_retention_weeks: 4,
     })
@@ -88,43 +88,43 @@ describe('pantalla de setup', () => {
   it('advierte (sin bloquear) si el volumen no coincide con la capacidad', async () => {
     const user = userEvent.setup()
     renderAt('/setup')
-    await fillForm(user, { capacity: '2000' })
+    await fillForm(user, { capacity: '2.0' })
     expect(screen.getByText(/más de un 10 % distinto/)).toBeInTheDocument()
     await submit(user)
     expect(await screen.findByText(/Configuración guardada/)).toBeInTheDocument()
   })
 
-  it('en el banco de pruebas acepta recipientes pequeños y lo indica', async () => {
+  it('en el perfil estándar acepta recipientes pequeños y lo indica', async () => {
     let body
     server.use(
-      http.get('/api/limits', () => HttpResponse.json(limitsBench)),
+      http.get('/api/limits', () => HttpResponse.json(limitsStandard)),
       http.get('/api/config', notFound),
       http.put('/api/config', async ({ request }) => {
         body = await request.json()
-        return HttpResponse.json({ ...body, version: 1, updated_at: '', computed_volume_l: 6, warning: null })
+        return HttpResponse.json({ ...body, version: 1, updated_at: '', computed_volume_l: 5.97, warning: null })
       }),
     )
     const user = userEvent.setup()
     renderAt('/setup')
     expect(await screen.findByText(/Banco de pruebas: esta instancia acepta/)).toBeInTheDocument()
     expect(screen.getByText('Banco de pruebas', { selector: '.badge-text' })).toBeInTheDocument()
-    expect(screen.getByText('Entre 0.5 y 6 L')).toBeInTheDocument()
+    expect(screen.getByText('Entre 0.1 y 2 L')).toBeInTheDocument()
 
     await fillForm(user, { capacity: '450', diameter: '0.2', height: '0.19' })
     await submit(user)
-    expect(screen.getByText('La capacidad debe estar entre 0.5 y 6 L')).toBeInTheDocument()
+    expect(screen.getByText('La capacidad debe estar entre 0.1 y 2 L')).toBeInTheDocument()
     expect(body).toBeUndefined()
 
-    await fillForm(user, { capacity: '6', diameter: '0.2', height: '0.19' })
+    await fillForm(user, { capacity: '2', diameter: '0.2', height: '0.19' })
     await submit(user)
     expect(await screen.findByText(/Configuración guardada/)).toBeInTheDocument()
-    expect(body.capacity_l).toBe(6)
+    expect(body.capacity_l).toBe(2)
   })
 
-  it('el perfil real no muestra el aviso del banco', async () => {
+  it('muestra el aviso del banco de pruebas', async () => {
     renderAt('/setup')
     expect(await screen.findByLabelText('Capacidad (litros)')).toBeInTheDocument()
-    expect(screen.queryByText(/Banco de pruebas/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Banco de pruebas: esta instancia acepta/)).toBeInTheDocument()
   })
 
   it('muestra los errores de validación del servidor', async () => {

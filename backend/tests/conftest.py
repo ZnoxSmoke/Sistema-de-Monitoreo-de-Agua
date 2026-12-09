@@ -32,7 +32,7 @@ def _use_test_database() -> str:
 TEST_DATABASE_URL = _use_test_database()
 BASE_NOW = datetime(2026, 1, 10, 12, 0, tzinfo=UTC)
 VALID_CONFIG = {
-    "capacity_l": 6,
+    "capacity_l": 1.5,
     "diameter_m": 0.2,
     "height_m": 0.19,
     "raw_retention_days": 3,

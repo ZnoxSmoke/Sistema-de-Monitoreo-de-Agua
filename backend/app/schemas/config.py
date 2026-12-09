@@ -3,9 +3,9 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-# Estándar único del proyecto: recipientes de 0.5 a 6 L (AGENTS.md, sección 4.1).
-CAPACITY_MIN_L = 0.5
-CAPACITY_MAX_L = 6.0
+# Estándar único del proyecto: recipientes de 0.1 a 2 L (AGENTS.md, sección 4.1).
+CAPACITY_MIN_L = 0.1
+CAPACITY_MAX_L = 2.0
 RawRetentionDays = Literal[3, 5, 7]
 HistoryRetentionWeeks = Literal[1, 2, 3, 4]
 

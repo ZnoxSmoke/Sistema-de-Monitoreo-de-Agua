@@ -19,7 +19,7 @@ export default function App() {
           Nivel del agua
         </Link>
         {bench && (
-          <span className="badge bench" title="Instancia para recipientes pequeños (0.5–6 L)">
+          <span className="badge bench" title="Instancia para recipientes pequeños (0.1–2 L)">
             <span className="badge-dot" aria-hidden="true" />
             <span className="badge-text">Banco de pruebas</span>
           </span>
