@@ -68,9 +68,10 @@ def test_stats_endpoint(client: TestClient, clock: FakeClock, configured: dict) 
     body = client.get("/api/stats").json()
     # Periodo desde medianoche UTC del día de la primera lectura hasta ahora;
     # la primera lectura empieza a contar desde su propio momento.
+    # liters=2 se clampea a 1.5 (capacidad del config): (1h·1.0 + 3h·1.5) / 4h = 1.375
     assert body["period_start"].startswith("2026-01-10T00:00:00")
     assert body["scheduled_end"].startswith("2026-01-13T00:00:00")
-    assert body["avg"] == pytest.approx(1.75)
+    assert body["avg"] == pytest.approx(1.375)
     assert body["samples"] == 2
 
 

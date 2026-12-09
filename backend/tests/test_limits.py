@@ -35,5 +35,5 @@ def test_small_container_readings(client: TestClient, configured: dict) -> None:
     latest = client.get("/api/readings/latest").json()
     assert latest["liters"] == 1.234
     assert latest["percentage"] == pytest.approx(82.27, abs=0.01)
-    # Por encima de la capacidad (2 L) se acota.
-    assert client.post("/api/readings", json={"liters": 2.5}).json()["liters"] == 2
+    # Por encima de la capacidad (1.5 L) se acota.
+    assert client.post("/api/readings", json={"liters": 2.5}).json()["liters"] == 1.5
